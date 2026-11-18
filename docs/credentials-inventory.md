@@ -1,5 +1,13 @@
 # Credentials & Configuration Inventory
 
+> **Milestone status (2026-11-17):** The security-hardening milestone built from
+> this inventory is **complete** — all six changes shipped in `742f922` (PR #33)
+> and verified in production. Gaps G1, G2 and G3 are **resolved** by that work
+> (see `docs/security-hardening-plan.md`). G4 (GitHub push protection) remains a
+> repository-settings toggle outside this codebase; G5 (dashboard runbook) is a
+> process item. No credential values were disclosed then or now; this document
+> intentionally contains only variable names and locations.
+
 Generated 2026-11-17. This document intentionally contains **only variable names and
 locations** — never secret values. It describes the configuration surface of
 StudyDesk for onboarding, auditing and incident response.
