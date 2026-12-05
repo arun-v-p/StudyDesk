@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
-const EFFECTIVE_DATE = '3 November 2026';
+const EFFECTIVE_DATE = '5 December 2026';
 const PRIVACY_CONTACT = 'vparun.work@gmail.com';
 
 function PolicyDocument({ title, children }: { title: string; children: ReactNode }) {
@@ -60,9 +60,11 @@ export function PrivacyPolicyPage() {
   return (
     <PolicyDocument title="Privacy Policy">
       <p>
-        StudyDesk is a local-first study planner. This notice explains what the application stores
-        in your browser and what is sent to third-party services when you sign in or enable cloud
-        sync.
+        StudyDesk is a local-first study planner, and an account is required to access its
+        workspace. Local-first describes how the application stores and handles your data; it does
+        not mean that anonymous or guest access is available. This notice explains what the
+        application stores in your browser and what is sent to third-party services when you sign
+        in or enable cloud sync.
       </p>
 
       <PolicySection title="Who operates StudyDesk">
@@ -113,17 +115,20 @@ export function PrivacyPolicyPage() {
         </p>
         <p>
           The client is configured to persist and refresh the Supabase session and to detect an
-          authentication callback in the URL. Authentication account creation, email confirmation,
-          email content and delivery, OAuth credentials, and allowed redirect URLs depend on
-          provider and Supabase project settings that are not verifiable from this repository.
-          StudyDesk does not implement email/password sign-in or a password-reset flow.
+          authentication callback in the URL. The application uses the email-link flow for sign-in
+          and new-account access; it does not provide a separate registration form and does not
+          implement email/password sign-in or a password-reset flow. Whether new accounts are
+          allowed, email confirmation requirements, email content and delivery, OAuth credentials,
+          and allowed redirect URLs depend on provider and Supabase project settings that are not
+          verifiable from this repository.
         </p>
       </PolicySection>
 
       <PolicySection title="Optional cloud synchronization">
         <p>
-          If a deployment is configured for Supabase, you must choose an initial upload or restore
-          in Settings before the device is initialized for sync. Once initialized, supported changes
+          Account authentication is required to access the workspace; cloud sync is optional. In a
+          deployment configured for Supabase, you must choose an initial upload or restore in
+          Settings before the device is initialized for sync. Once initialized, supported changes
           synchronize automatically when the service and network are available. The synchronized
           records include planner items, settings, timer data, and Study Materials metadata. This
           can include the content you enter into those records, such as task, note, calendar, or
@@ -146,11 +151,14 @@ export function PrivacyPolicyPage() {
         </p>
       </PolicySection>
 
-      <PolicySection title="Guest-data transfer and backups">
+      <PolicySection title="Legacy data transfer and backups">
         <p>
-          Guest records are not uploaded automatically. Settings offers an explicit, confirmed merge
-          into the signed-in profile; existing account records win ID conflicts and the guest copy
-          remains unchanged. Imported records may sync if that account has cloud sync enabled.
+          StudyDesk does not provide anonymous or guest access. A browser may still contain
+          unscoped local records created by an earlier version, before sign-in was required. After
+          signing in, Settings can offer an explicit, confirmed import of those legacy records into
+          the authenticated profile; existing account records win ID conflicts and the original
+          legacy copy remains unchanged. Imported records may sync if that account has cloud sync
+          enabled.
         </p>
         <p>
           A complete ZIP backup is created in your browser and downloaded for you to store. It
@@ -258,11 +266,13 @@ export function TermsOfServicePage() {
 
       <PolicySection title="Accounts and authentication">
         <p>
-          StudyDesk can be used locally without an account. Where optional Supabase sync is
-          configured, the current application offers passwordless email sign-in links and Google
-          OAuth through Supabase. It does not provide email/password sign-in or password reset. You
-          must use only an account you are authorized to access and protect access to its email or
-          Google account.
+          A StudyDesk account and authenticated session are required to access the workspace.
+          StudyDesk offers passwordless email sign-in links and Google OAuth through Supabase. The
+          application uses the email-link flow for sign-in and new-account access; it does not
+          provide a separate registration form, email/password sign-in, or password reset. Whether
+          new accounts are allowed and whether email confirmation is required depend on Supabase
+          project settings that cannot be verified from this repository. Use only an account you
+          are authorized to access, and protect access to its email or Google account.
         </p>
         <p>
           Sign-out switches away from the authenticated local profile but does not delete local
@@ -272,10 +282,11 @@ export function TermsOfServicePage() {
 
       <PolicySection title="Local storage and backups">
         <p>
-          StudyDesk stores records in your browser and attachment files in IndexedDB. Local data is
-          not a server backup and may be lost when browser data is removed, a device or browser is
-          changed, or storage is unavailable. You are responsible for exporting backups you need and
-          for securing downloaded files. ZIP integrity checks do not encrypt a backup.
+          After sign-in, StudyDesk stores records in your browser and attachment files in IndexedDB.
+          Local-first storage is not anonymous access or a server backup. Local data may be lost
+          when browser data is removed, a device or browser is changed, or storage is unavailable.
+          You are responsible for exporting backups you need and for securing downloaded files. ZIP
+          integrity checks do not encrypt a backup.
         </p>
         <p>
           The Settings &quot;Clear all data&quot; action attempts to clear StudyDesk data from the
@@ -302,9 +313,9 @@ export function TermsOfServicePage() {
 
       <PolicySection title="Third-party services">
         <p>
-          GitHub Pages hosts the application. Supabase provides optional authentication, database,
-          and realtime synchronization; Google provides authentication when you choose Google
-          sign-in. These services are subject to their own terms, policies, and availability.
+          GitHub Pages hosts the application. Supabase provides required authentication and optional
+          database and realtime synchronization; Google provides authentication when you choose
+          Google sign-in. These services are subject to their own terms, policies, and availability.
           StudyDesk does not control third-party services or external sites you choose to open from
           your records.
         </p>

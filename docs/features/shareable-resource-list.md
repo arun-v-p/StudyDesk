@@ -1,8 +1,9 @@
 # Shareable Resource List
 
-StudyDesk resource lists are explicit, local-file transfers. StudyDesk does not upload them or
-provide accounts, shared workspaces, public sharing pages, or automatic sharing. A downloaded file
-may be sent to other people, so review the export preview and URLs before sharing.
+StudyDesk resource lists are explicit, local-file transfers available from the authenticated
+workspace. StudyDesk does not upload these files or provide shared workspaces, public sharing pages,
+or automatic sharing. A downloaded file may be sent to other people, so review the export preview
+and URLs before sharing.
 
 ## Version 1 schema
 

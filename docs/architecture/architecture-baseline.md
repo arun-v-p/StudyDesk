@@ -1,9 +1,10 @@
 # Verified Current-System Architecture Baseline
 
 **StudyDesk Product Evolution initiative — Stage 1 (Understand) deliverable**
-Verified 2026-11-17 by direct code inspection. Primary brief: `StudyDesk.docx`
-("Product Intelligence, Research & Engineering Master Brief" v1.0) §5, which
-requires the repository — not the brief — to be treated as the source of truth.
+Verified 2026-11-17 by direct code inspection. No separate product master brief
+is included in this repository; the repository implementation is the source of
+truth for current behavior. References below to “brief §…” retain provenance to
+an external source that is not available in this repository.
 
 Evidence key: **[V]** verified by reading the cited code; **[I]** inference.
 Every claim below is tied to a file. Nothing here is proposed change — this is
@@ -35,8 +36,10 @@ what exists today.
   are reported (`usePersistentState.ts` L61–94). This replaced an unvalidated
   reader that crashed on 9 of 12 malformed payloads.
 - **Per-account profiles**: signed-in users get `studydesk.profile.<userId>.*`
-  keys and a separate IndexedDB database per profile; guest data is unscoped
-  (`safeStorage.ts` L34–64, `materials.ts` L65–67).
+  keys and a separate IndexedDB database per profile. Earlier versions may
+  have left unscoped local records, which can be explicitly imported after
+  sign-in; they are not an anonymous workspace (`safeStorage.ts` L34–64,
+  `materials.ts` L65–67; `src/App.tsx`).
 - Quota/blocked-storage failures surface to the UI ("Browser storage is full…")
   instead of being swallowed (`AppStore.tsx` L97–110; `safeStorage.ts` reports,
   never throws).
@@ -44,15 +47,17 @@ what exists today.
   `LOCAL_STORAGE_CHANGE` custom event that cloud sync also uses
   (`usePersistentState.ts` L177–215; `src/lib/localChanges.ts`).
 
-**Assessment:** the local layer is genuinely local-first and offline-complete
-for all ten collections. Notably it is a **document-per-collection** model, not
-per-record rows — important context for USRS conflict handling (§6).
+**Assessment:** the workspace requires an authenticated Supabase session;
+local-first describes data handling, not anonymous access. For an authenticated
+profile, the ten collections use browser storage independently of cloud sync.
+The model is **document-per-collection**, not per-record rows — important
+context for USRS conflict handling (§6).
 
 ## 3. Attachment storage (Materials) [V]
 
 - Bytes live in IndexedDB database `studydesk-materials` (per profile), single
   object store keyed by `blobId`; metadata (name, kind, folder, blobId) lives in
-  `studydesk.materials` envelope v1 (`materials.ts` L55–150).
+  `studydesk.materials.metadata` envelope v1 (`materials.ts` L12–14, L35–61).
 - Per-file limit 50 MiB; archive import/export bounded at 512 MiB
   (`archive.ts` L243).
 - **Attachment bytes never leave the device** in the current release — there is
@@ -63,7 +68,7 @@ per-record rows — important context for USRS conflict handling (§6).
 
 **Assessment:** this is the gap USRS addresses. The sync model explicitly
 documents ZIP backup as the transfer mechanism "until a separate private
-Storage migration" (`supabase/README.md` L46–50).
+Storage migration" (`../../supabase/README.md` L46–50).
 
 ## 4. Cloud sync of structured data [V]
 
@@ -91,7 +96,7 @@ Mechanics verified in `src/features/sync/cloudSync.ts`:
   preserved to a `.recovery` key rather than discarded (`cloudSync.ts` L169–178).
 - **Initialization**: resumable upload/download modes with per-item progress;
   partial cloud content is explicitly not treated as a completed backup
-  (`cloudSync.ts` L256+; `supabase/README.md` L40–44).
+  (`cloudSync.ts` L256+; `../../supabase/README.md` L40–44).
 - **Session safety**: generation counter invalidates stale session callbacks;
   profile must match the signed-in user before sync starts (`cloudSync.ts`
   L154–171).
@@ -112,7 +117,8 @@ are to be kept separate.
   (`archive.ts` L177–312).
 - Restore is **validated-then-applied** and preserves local-only records,
   merging singleton metadata rather than clearing the device (`backup.ts`
-  `importBackup`; guest→account import path exists).
+  `importBackup`; legacy unscoped data can be explicitly imported into an
+  authenticated profile).
 - There is **no automatic backup, no cloud backup copy, no version history,
   and no trash window** today. Deletion is immediate (with in-session Undo in
   some collections via `useCollection.remove/restore`, which is memory-only).
@@ -166,7 +172,7 @@ recovery functionality working).
 
 ## 8. Infrastructure baseline
 
-Already documented and verified in `docs/credentials-inventory.md` (names only,
+Already documented and verified in `../development/credentials-inventory.md` (names only,
 no secret values): GitHub Pages hosting, GitHub Actions CI/CD with SHA-pinned
 actions, Supabase project (Auth: email OTP + Google OAuth; Postgres + RLS +
 Realtime), production URL `https://arun-v-p.github.io/StudyDesk/`, environment

@@ -77,7 +77,9 @@ describe('App shell', () => {
         /offers passwordless email sign-in links and Google OAuth through Supabase/i,
       ),
     ).toBeInTheDocument();
+    expect(screen.getByText(/an account is required to access its workspace/i)).toBeInTheDocument();
     expect(screen.getByText(/does not implement email\/password sign-in/i)).toBeInTheDocument();
+    expect(screen.getByText(/does not provide anonymous or guest access/i)).toBeInTheDocument();
     expect(screen.getByText(/no user-facing account deletion/i)).toBeInTheDocument();
     expect(screen.getByText(/does not sign you out or clear Supabase/i)).toBeInTheDocument();
     expect(screen.getByText(/integrity checks, not encryption/i)).toBeInTheDocument();
@@ -87,7 +89,7 @@ describe('App shell', () => {
       'href',
       'mailto:vparun.work@gmail.com',
     );
-    expect(screen.getByText(/Effective date: 3 November 2026/i)).toBeInTheDocument();
+    expect(screen.getByText(/Effective date: 5 December 2026/i)).toBeInTheDocument();
 
     await user.click(
       within(screen.getByRole('contentinfo')).getByRole('link', {
@@ -106,6 +108,9 @@ describe('App shell', () => {
     expect(screen.getByText(/applicable Indian law, with Kerala, India/i)).toBeInTheDocument();
     expect(screen.getByText(/intended for users worldwide/i)).toBeInTheDocument();
     expect(screen.getByText(/not presented as a registered company/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/account and authenticated session are required to access the workspace/i),
+    ).toBeInTheDocument();
     expect(
       screen.queryByText(/outstanding|must be supplied|not established/i),
     ).not.toBeInTheDocument();
