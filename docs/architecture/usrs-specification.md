@@ -17,7 +17,7 @@ verified from repository contents. Baseline:
 [`competitor-and-student-needs.md`](../research/competitor-and-student-needs.md),
 [`storage-providers-and-costs.md`](../research/storage-providers-and-costs.md).
 
-*Shorthand used below:* **research §x** = `competitor-and-student-needs.md`;
+_Shorthand used below:_ **research §x** = `competitor-and-student-needs.md`;
 **provider research §x** = `storage-providers-and-costs.md`; **[V]** = verified
 by reading the cited StudyDesk code (baseline).
 
@@ -93,6 +93,7 @@ FileVersion {             // superseded contents only; the current content lives
 ```
 
 Rules [V→design]:
+
 - One logical file **may** have replicas in several locations; they are rows in
   a replica set, never separate user-visible files.
 - `contentHash` (SHA-256) is the dedupe and integrity key: re-uploading
@@ -110,15 +111,15 @@ Rules [V→design]:
 
 ### 1.2 Where the model lives
 
-| Concern | Storage | Why |
-|---|---|---|
-| User-facing material list (name, kind, folder, blobId) | **unchanged**: `studydesk.materials.metadata`, envelope **v1** (`MATERIALS_SCHEMA_VERSION = 1`), synced by `study_records` scope `materials_metadata` | D6 boundary; deployed builds keep reading it (C1) |
-| USRS physical metadata (replica sets, lifecycle, links) | **new sibling key** `studydesk.materials.usrs`, its own envelope `{v:1,data}` — a local cache only | Deployed builds never read or rewrite this key (C1) |
-| Cloud registry, object ledger, versions | new RLS tables `usrs_files`, `usrs_replicas`, `usrs_file_versions`, `usrs_objects`, `usrs_quota_reservations` | authoritative for physical facts; survives device loss |
-| File bytes (cloud) | private bucket `usrs-files/<uid>/<fileId>/<contentHash>` — path-addressed by content hash | dedupe, immutable objects, safe resume |
-| Structured snapshots (P3 only) | `usrs_backups` (gzip, owner-scoped) | R5 |
-| Transfer queue (fast path) | IndexedDB store `usrs-queue` — **derived, never authoritative** | R1 |
-| Local bytes | existing per-profile IndexedDB `blobs` store, keyed by `blobId` | unchanged mechanics [V] |
+| Concern                                                 | Storage                                                                                                                                               | Why                                                    |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| User-facing material list (name, kind, folder, blobId)  | **unchanged**: `studydesk.materials.metadata`, envelope **v1** (`MATERIALS_SCHEMA_VERSION = 1`), synced by `study_records` scope `materials_metadata` | D6 boundary; deployed builds keep reading it (C1)      |
+| USRS physical metadata (replica sets, lifecycle, links) | **new sibling key** `studydesk.materials.usrs`, its own envelope `{v:1,data}` — a local cache only                                                    | Deployed builds never read or rewrite this key (C1)    |
+| Cloud registry, object ledger, versions                 | new RLS tables `usrs_files`, `usrs_replicas`, `usrs_file_versions`, `usrs_objects`, `usrs_quota_reservations`                                         | authoritative for physical facts; survives device loss |
+| File bytes (cloud)                                      | private bucket `usrs-files/<uid>/<fileId>/<contentHash>` — path-addressed by content hash                                                             | dedupe, immutable objects, safe resume                 |
+| Structured snapshots (P3 only)                          | `usrs_backups` (gzip, owner-scoped)                                                                                                                   | R5                                                     |
+| Transfer queue (fast path)                              | IndexedDB store `usrs-queue` — **derived, never authoritative**                                                                                       | R1                                                     |
+| Local bytes                                             | existing per-profile IndexedDB `blobs` store, keyed by `blobId`                                                                                       | unchanged mechanics [V]                                |
 
 **Ownership naming convention (C5).** Every USRS table carries
 `owner_id uuid not null` — never `owner`, never `user_id` — and every RLS policy
@@ -134,7 +135,7 @@ deployed behaviours:
   an empty list (`materials.ts` L38) — so an older build opening v3 would show
   **no materials**, then overwrite v3 with v1 on its next save, destroying
   replica metadata;
-- the shared envelope migrator only walks *older* versions
+- the shared envelope migrator only walks _older_ versions
   (`while (v < SCHEMA_VERSION)`), so it provides no downgrade guard
   (`usePersistentState.ts` L51–57).
 
@@ -147,13 +148,13 @@ cloud registry remains the authority. See C1 in §16.
 All limits are stated in **bytes** and compared as numbers. Display strings are
 formatted from bytes; no comparison ever parses a label.
 
-| Limit | Value (bytes) | Scope | Source |
-|---|---|---|---|
-| Local ingest limit | **52,428,800** (50 MiB) | any material created, imported or replaced on this device | existing `MAX_MATERIAL_SIZE_BYTES` [V] |
-| Managed-cloud object limit | **50,000,000** | uploads to `studydesk-cloud` only | Supabase documents "50 MB" on Free without byte semantics; conservative reading |
-| Archive limit | **536,870,912** (512 MiB) | one ZIP import/export | existing `MAX_ARCHIVE_BYTES` [V] |
-| Snapshot budget | **200,000,000** total | all retained `usrs_backups` rows | D2 / §6 |
-| Chunk size | provider-declared | managed: 6,000,000 (platform-fixed); BYO: provider fragment rules | provider research §1.2, §4.3, §5.1 |
+| Limit                      | Value (bytes)             | Scope                                                             | Source                                                                          |
+| -------------------------- | ------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Local ingest limit         | **52,428,800** (50 MiB)   | any material created, imported or replaced on this device         | existing `MAX_MATERIAL_SIZE_BYTES` [V]                                          |
+| Managed-cloud object limit | **50,000,000**            | uploads to `studydesk-cloud` only                                 | Supabase documents "50 MB" on Free without byte semantics; conservative reading |
+| Archive limit              | **536,870,912** (512 MiB) | one ZIP import/export                                             | existing `MAX_ARCHIVE_BYTES` [V]                                                |
+| Snapshot budget            | **200,000,000** total     | all retained `usrs_backups` rows                                  | D2 / §6                                                                         |
+| Chunk size                 | provider-declared         | managed: 6,000,000 (platform-fixed); BYO: provider fragment rules | provider research §1.2, §4.3, §5.1                                              |
 
 Consequences:
 
@@ -186,13 +187,13 @@ declared as data, never inferred, and never leak above the adapter.
 type ChecksumKind = 'sha256' | 'md5' | 'provider-specific' | 'none';
 
 interface ProviderCapabilities {
-  maxObjectBytes: number | null;          // null = adapter declares effectively no cap
+  maxObjectBytes: number | null; // null = adapter declares effectively no cap
   resumable: 'required' | 'optional' | 'none';
   chunk: { bytes: number; multipleOf?: number } | null;
-  sessionTtlMs: number | null;            // null = provider does not expire sessions
-  checksum: ChecksumKind;                 // what the provider can prove, not what we compute
-  listChanges: boolean;                   // delta/listing API available
-  nativeTrashDays: number | null;         // provider-side soft delete, if any
+  sessionTtlMs: number | null; // null = provider does not expire sessions
+  checksum: ChecksumKind; // what the provider can prove, not what we compute
+  listChanges: boolean; // delta/listing API available
+  nativeTrashDays: number | null; // provider-side soft delete, if any
   serverVersions: boolean;
 }
 
@@ -202,11 +203,11 @@ interface StorageProvider {
   readonly auth: 'ok' | 'expired' | 'missing' | 'revoked';
 
   beginUpload(intent: UploadIntent): Promise<UploadSession>;
-  getMetadata(ref: RemoteRef): Promise<RemoteMeta>;   // size, provider hash, modifiedAt
+  getMetadata(ref: RemoteRef): Promise<RemoteMeta>; // size, provider hash, modifiedAt
   readRange(ref: RemoteRef, offset: number, length: number): Promise<ArrayBuffer>;
   reconcile(cursor: string | null): Promise<ChangePage>; // opaque cursor
-  softDelete(ref: RemoteRef): Promise<void>;          // throws Unsupported when null
-  purge(ref: RemoteRef): Promise<void>;               // idempotent; 404 = success
+  softDelete(ref: RemoteRef): Promise<void>; // throws Unsupported when null
+  purge(ref: RemoteRef): Promise<void>; // idempotent; 404 = success
   quota(): Promise<{ usedBytes: number; totalBytes: number | null } | null>;
   refreshAuth?(): Promise<'ok' | 'expired' | 'revoked'>;
 }
@@ -215,7 +216,7 @@ interface UploadSession {
   readonly id: string;
   readonly chunkBytes: number;
   readonly expiresAt: number | null;
-  readonly bytesCommitted: number;        // authoritative offset, from the provider
+  readonly bytesCommitted: number; // authoritative offset, from the provider
   putChunk(index: number, bytes: Blob): Promise<{ committed: number }>;
   complete(): Promise<{ ref: RemoteRef; size: number }>;
   abort(): Promise<void>;
@@ -224,16 +225,16 @@ interface UploadSession {
 
 **Declared capability matrix (as designed, verified in P4 per provider):**
 
-| Capability | Supabase Storage | Google Drive | OneDrive |
-|---|---|---|---|
-| `maxObjectBytes` | 50,000,000 (Free) | large (session-based) | large (session-based) |
-| `resumable` | **required** (TUS) | optional (session) | optional (session) |
-| `chunk` | 6,000,000 fixed | 256 KiB multiples | 320 KiB multiples, 5–10 MiB fragments |
-| `sessionTtlMs` | 24 h | ~1 week | provider-declared |
-| `checksum` | **none** (no server-side SHA-256) | `md5` | `provider-specific` |
-| `listChanges` | true (bucket listing) | true (changes API) | true (delta) |
-| `nativeTrashDays` | **null** | 30 | 30 / 93 |
-| `serverVersions` | **false** | true | true |
+| Capability        | Supabase Storage                  | Google Drive          | OneDrive                              |
+| ----------------- | --------------------------------- | --------------------- | ------------------------------------- |
+| `maxObjectBytes`  | 50,000,000 (Free)                 | large (session-based) | large (session-based)                 |
+| `resumable`       | **required** (TUS)                | optional (session)    | optional (session)                    |
+| `chunk`           | 6,000,000 fixed                   | 256 KiB multiples     | 320 KiB multiples, 5–10 MiB fragments |
+| `sessionTtlMs`    | 24 h                              | ~1 week               | provider-declared                     |
+| `checksum`        | **none** (no server-side SHA-256) | `md5`                 | `provider-specific`                   |
+| `listChanges`     | true (bucket listing)             | true (changes API)    | true (delta)                          |
+| `nativeTrashDays` | **null**                          | 30                    | 30 / 93                               |
+| `serverVersions`  | **false**                         | true                  | true                                  |
 
 Rules:
 
@@ -305,9 +306,9 @@ bytes found without metadata → orphan-local → (adopted | deleted by user)
 `local-only`, `pinned`, `cached` and `cloud-only` are **file-level availability
 labels** (C6, brief §9.1), not replica states: `local-only` describes a file
 whose bytes are on this device and whose `desiredState` is `'local-only'`; the
-`cached`/`cloud-only` pair describes where a *verified* cloud replica's bytes
+`cached`/`cloud-only` pair describes where a _verified_ cloud replica's bytes
 also live locally. The only normative replica-status vocabulary is the table in
-§7.1; a UI file badge is always *availability label × best cloud replica status*.
+§7.1; a UI file badge is always _availability label × best cloud replica status_.
 
 - `uploaded-unverified` and `verified` are distinct (§2): a replica becomes
   `verified` **only after** a SHA-256 comparison succeeds, satisfying invariant
@@ -324,14 +325,14 @@ also live locally. The only normative replica-status vocabulary is the table in
 
 ## 5. File operations semantics (brief §9.2 — approved decision)
 
-| Operation | Effect on local replica | Effect on cloud replica | Effect on versions/trash |
-|---|---|---|---|
-| Remove local download | delete bytes, keep metadata row | **untouched** | untouched |
-| Clear local cache | same, bulk | **untouched** | untouched |
-| Delete from StudyDesk (trash) | keep bytes until window ends (so offline trash works) | soft-delete/flag | enters 30-day recovery window |
-| Archive material | metadata flag; local replica kept if pinned | unchanged | unchanged |
-| Restore deleted | re-materialise if needed | un-delete/flag | leaves recovery window |
-| Permanently delete | delete bytes + rows | purge object | purge versions; **irreversible, confirmed** |
+| Operation                     | Effect on local replica                               | Effect on cloud replica | Effect on versions/trash                    |
+| ----------------------------- | ----------------------------------------------------- | ----------------------- | ------------------------------------------- |
+| Remove local download         | delete bytes, keep metadata row                       | **untouched**           | untouched                                   |
+| Clear local cache             | same, bulk                                            | **untouched**           | untouched                                   |
+| Delete from StudyDesk (trash) | keep bytes until window ends (so offline trash works) | soft-delete/flag        | enters 30-day recovery window               |
+| Archive material              | metadata flag; local replica kept if pinned           | unchanged               | unchanged                                   |
+| Restore deleted               | re-materialise if needed                              | un-delete/flag          | leaves recovery window                      |
+| Permanently delete            | delete bytes + rows                                   | purge object            | purge versions; **irreversible, confirmed** |
 
 ## 6. Backup, versioning & recovery (brief §8.1/§11 — approved decisions + proposals)
 
@@ -345,7 +346,7 @@ full workspace recovery; sync separated from backup.
    version, insert a `usrs_file_versions` row and store the object under its
    hash-path; old versions remain recoverable until retention limits.
    Versioning overhead is bounded twice over: **keep the last K=3 versions per
-   file** *and* **cap version bytes per file at 2× its current size**, whichever
+   file** _and_ **cap version bytes per file at 2× its current size**, whichever
    binds first (revised from K=5 after the cost model — see §15). Rationale:
    binary study materials are revised rarely, and Obsidian's best-documented
    failure is quota exhaustion caused by history the user never asked for
@@ -357,31 +358,31 @@ full workspace recovery; sync separated from backup.
    draft said "ten collections + materials metadata". The actual workspace is
    larger, so coverage is declared, tested, and versioned:
 
-   | Class | Keys | In snapshot? |
-   |---|---|---|
-   | Ten collections | `studydesk.tasks`, `.deadlines`, `.timetable`, `.notes`, `.planner`, `.revisionPlans`, `.calendarEvents`, `.semesterTemplates`, `.studyResources`, `.settings` | **Yes** [V] |
-   | Out-of-store user data | `studydesk.examTimetable`, `studydesk.materials.metadata`, `studydesk.timer` | **Yes** [V] |
-   | USRS metadata | `studydesk.materials.usrs` | **Yes** (cache is small; restores replica knowledge instantly) |
-   | Preference | `studydesk.sampleDismissed` | **Yes** (cheap, user-visible) [V] |
-   | Device-local marker | `studydesk.migratedFromFlatKeys` | **No** — restoring it could suppress a needed migration on another device [V] |
-   | Sync queue | `studydesk.sync.outbox.*` | **No** — reconstructible, contains no unique data [V] |
-   | File queue | `usrs-queue` (IndexedDB) | **No** — derived from state (§7) |
-   | Service-worker caches | generated shell cache | **No** — rebuildable [V] |
-   | **Attachment bytes** | IndexedDB `blobs` | **No** — referenced by hash, not duplicated |
+   | Class                  | Keys                                                                                                                                                           | In snapshot?                                                                  |
+   | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+   | Ten collections        | `studydesk.tasks`, `.deadlines`, `.timetable`, `.notes`, `.planner`, `.revisionPlans`, `.calendarEvents`, `.semesterTemplates`, `.studyResources`, `.settings` | **Yes** [V]                                                                   |
+   | Out-of-store user data | `studydesk.examTimetable`, `studydesk.materials.metadata`, `studydesk.timer`                                                                                   | **Yes** [V]                                                                   |
+   | USRS metadata          | `studydesk.materials.usrs`                                                                                                                                     | **Yes** (cache is small; restores replica knowledge instantly)                |
+   | Preference             | `studydesk.sampleDismissed`                                                                                                                                    | **Yes** (cheap, user-visible) [V]                                             |
+   | Device-local marker    | `studydesk.migratedFromFlatKeys`                                                                                                                               | **No** — restoring it could suppress a needed migration on another device [V] |
+   | Sync queue             | `studydesk.sync.outbox.*`                                                                                                                                      | **No** — reconstructible, contains no unique data [V]                         |
+   | File queue             | `usrs-queue` (IndexedDB)                                                                                                                                       | **No** — derived from state (§7)                                              |
+   | Service-worker caches  | generated shell cache                                                                                                                                          | **No** — rebuildable [V]                                                      |
+   | **Attachment bytes**   | IndexedDB `blobs`                                                                                                                                              | **No** — referenced by hash, not duplicated                                   |
 
-   **Attachment bytes policy.** Daily snapshots store the *file inventory*
+   **Attachment bytes policy.** Daily snapshots store the _file inventory_
    (fileId, name, size, content hash, replica states), not the bytes. Copying
    every attachment daily would consume the entire 200 MB budget within days and
    buy little: bytes are already protected by versions, the 30-day trash and
    (later) an independent destination. The resulting promise is stated in the
-   UI verbatim: *"A snapshot restores your workspace structure and metadata.
+   UI verbatim: _"A snapshot restores your workspace structure and metadata.
    File contents are restored from their copies. If a file has no surviving
-   copy, it cannot be recovered from a snapshot."* A file in that condition is
+   copy, it cannot be recovered from a snapshot."_ A file in that condition is
    labelled `unrecoverable-bytes`, never omitted silently.
 
    Manifest v1 fields: `format: 'studydesk-snapshot'`, `version: 1`,
    `createdAt`, `appVersion`, `profileId`, `entries[{key, schemaVersion, sha256,
-   size}]`, `coverage{included[], excluded[{key, reason}]}`, `fileInventory[]`,
+size}]`, `coverage{included[], excluded[{key, reason}]}`, `fileInventory[]`,
    `totals`. A guard test asserts that every `BACKUP_KEYS` member appears in
    either `included` or `excluded` — adding a key to `KEYS` without updating
    coverage fails CI.
@@ -403,11 +404,11 @@ full workspace recovery; sync separated from backup.
    - Trash keeps bytes counted (they still occupy the bucket) until purge;
      snapshots are counted by `octet_length` of their compressed payload.
    - `usage = Σ bytes of distinct hashes referenced by live ∪ superseded ∪
-     trashed-but-unpurged`, plus snapshot bytes and the bytes of active
+trashed-but-unpurged`, plus snapshot bytes and the bytes of active
      reservations and completing/verifying holds (§8.5). A hash shared between a
      live file and a version is counted once.
-   This is what makes D1 and D5 auditable: the dashboard line "versions" can be
-   recomputed from the ledger and must match to the byte.
+     This is what makes D1 and D5 auditable: the dashboard line "versions" can be
+     recomputed from the ledger and must match to the byte.
 
 5. **Restore modes (R5).** Three explicit modes, all reusing the validated
    archive path — **no second implementation of validation or merging**:
@@ -430,8 +431,8 @@ full workspace recovery; sync separated from backup.
    Every mode ends with a verification pass and a report; a restore that fails
    mid-way leaves live data untouched (staging is discarded).
 
-6. **Independent backup destination** (brief §11): *D3 resolved
-   (recommendation): Cloudflare R2, added in P5*, because it is independent of
+6. **Independent backup destination** (brief §11): _D3 resolved
+   (recommendation): Cloudflare R2, added in P5_, because it is independent of
    the Supabase project, costs $0 up to 10 GB stored with no egress charge, and
    can double as quota overflow (provider research §2, §8). BYO Drive/OneDrive
    mirrors remain a later, user-chosen option — they are not independent of the
@@ -453,22 +454,22 @@ layer) — never an unverified "backed up ✓".
 
 ### 7.1 Replica states — one definition, used everywhere
 
-| State | Meaning | Counts as "backed up"? |
-|---|---|---|
-| `queued` | intent exists, no transfer started | no |
-| `uploading` | session open; `bytesCommitted` comes from the provider | no |
-| `uploaded-unverified` | provider confirmed the object; SHA-256 not yet compared | **no** |
-| `verified` | SHA-256 of the remote bytes matched `contentHash` | **yes** |
-| `stale` | a newer content hash exists for this file | no (for this hash) |
-| `missing` | remote ref absent on reconciliation | no |
-| `trashed-remote` | soft-deleted, still inside the recovery window | no |
-| `purge-pending` | purge requested, not yet confirmed by the provider | no |
-| `error` | last attempt failed; carries `lastError` + retry time | no |
+| State                 | Meaning                                                 | Counts as "backed up"? |
+| --------------------- | ------------------------------------------------------- | ---------------------- |
+| `queued`              | intent exists, no transfer started                      | no                     |
+| `uploading`           | session open; `bytesCommitted` comes from the provider  | no                     |
+| `uploaded-unverified` | provider confirmed the object; SHA-256 not yet compared | **no**                 |
+| `verified`            | SHA-256 of the remote bytes matched `contentHash`       | **yes**                |
+| `stale`               | a newer content hash exists for this file               | no (for this hash)     |
+| `missing`             | remote ref absent on reconciliation                     | no                     |
+| `trashed-remote`      | soft-deleted, still inside the recovery window          | no                     |
+| `purge-pending`       | purge requested, not yet confirmed by the provider      | no                     |
+| `error`               | last attempt failed; carries `lastError` + retry time   | no                     |
 
 Plus one non-replica condition for local bytes without metadata:
 **`orphan-local`** (§7.3). **Local bytes have no status machine** (C6): they are
 present or absent on this device (`LogicalFile.localAvailability`), and
-`local-only` is the *file-level availability label* for "local bytes present,
+`local-only` is the _file-level availability label_ for "local bytes present,
 `desiredState = 'local-only'" — it is never a replica status. Replica rows exist
 only for cloud locations. UI labels are derived from this table plus the
 availability labels (§4); `uploaded-unverified` may never render as "backed up",
@@ -485,7 +486,7 @@ queue is therefore **not** the record of intent:
   bytes move.
 - **Tier 2 — progress.** `usrs-queue` (IndexedDB) holds per-file
   `{ fileId, hash, provider, sessionId?, bytesCommitted, attempt, nextAttemptAt,
-  lastError }`. Losing it loses only *progress*; the work is recomputed.
+lastError }`. Losing it loses only _progress_; the work is recomputed.
 - **Reconstruction rule (deterministic, no queue needed):**
 
   ```
@@ -496,6 +497,7 @@ queue is therefore **not** the record of intent:
     if lifecycle == purged  and replica row still exists                    -> enqueue purge (row drops at completion)
     if replica == 'uploaded-unverified'                                        -> enqueue verify
   ```
+
   Running reconstruction twice enqueues nothing the second time (idempotent).
   Queue rows may be discarded at any time; correctness does not depend on them.
 
@@ -552,16 +554,16 @@ On every boot, before any transfer:
   hard-capped by the platform at 1 GB, with versions and snapshots budgeted
   separately inside the same bucket:
 
-  | Budget (free tier, inside one 1 GB bucket) | Cap (bytes) | Trim rule |
-  |---|---|---|
-  | Live file content | 500,000,000 | uploads pause at the cap |
-  | Versions (K=3, ≤2× per file) | 250,000,000 | oldest versions evicted first |
-  | Structured snapshots (7 daily + 4 weekly, gzip) | 200,000,000 | oldest snapshot dropped |
-  | Operational headroom / trash overlap | ~50,000,000 | — |
+  | Budget (free tier, inside one 1 GB bucket)      | Cap (bytes) | Trim rule                     |
+  | ----------------------------------------------- | ----------- | ----------------------------- |
+  | Live file content                               | 500,000,000 | uploads pause at the cap      |
+  | Versions (K=3, ≤2× per file)                    | 250,000,000 | oldest versions evicted first |
+  | Structured snapshots (7 daily + 4 weekly, gzip) | 200,000,000 | oldest snapshot dropped       |
+  | Operational headroom / trash overlap            | ~50,000,000 | —                             |
 
   Why 500 MB and not 1 GB: Supabase Free grants **1 GB stored and 50 MB per
   file**, and the next step is the **$25/mo Pro plan** — so the free allowance
-  must be a *whole-bucket* design, not a live-file number, or versioning and
+  must be a _whole-bucket_ design, not a live-file number, or versioning and
   trash silently consume the headroom and the project hits quota pauses
   (provider research §1.1, §7). 500 MB also benchmarks sensibly against the
   market: Zotero gives 300 MB of file storage free with paid tiers from
@@ -576,11 +578,11 @@ authoritative and never decide whether an upload may proceed.** The authority is
 a set of owner-scoped tables plus `SECURITY DEFINER` functions that derive the
 owner from `auth.uid()`, never from a parameter:
 
-| Table | Purpose |
-|---|---|
-| `usrs_objects(owner_id, content_hash, bytes, ref_count)` | content ledger; one row per unique content (§6 item 4) |
-| `usrs_quota_reservations(id, owner_id, storage_key, bytes, kind, state, created_at, expires_at)` | in-flight holds, each bound to one object key (B1) |
-| `usrs_files`, `usrs_file_versions`, `usrs_replicas` | registry (§1.2) |
+| Table                                                                                            | Purpose                                                |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| `usrs_objects(owner_id, content_hash, bytes, ref_count)`                                         | content ledger; one row per unique content (§6 item 4) |
+| `usrs_quota_reservations(id, owner_id, storage_key, bytes, kind, state, created_at, expires_at)` | in-flight holds, each bound to one object key (B1)     |
+| `usrs_files`, `usrs_file_versions`, `usrs_replicas`                                              | registry (§1.2)                                        |
 
 **Reservation protocol** (one transaction each):
 
@@ -604,7 +606,7 @@ owner from `auth.uid()`, never from a parameter:
    SHA-256 from its actual bytes, re-checks the object's server-observed size
    against the hold before converting it (defense in depth behind the §8.4
    gate), and on success creates or increments `usrs_objects` from the
-   *verified* hash, writes the version rows, sets the replica `verified` and
+   _verified_ hash, writes the version rows, sets the replica `verified` and
    converts the hold to `consumed`. On mismatch the object is quarantined
    (§8.6) — no ledger row, no dedupe candidate; the observed hash is kept only
    in the verification result (audit record).
@@ -617,12 +619,12 @@ passes (2 h, renewable while an upload session is alive — §8.5), so a crashed
 client cannot block a student for long, and a sweeper deletes expired rows
 hourly and garbage-collects objects uploaded with a reservation that never
 completed (older than 24 h, `ref_count = 0`). Reservations are therefore
-*leases*, not locks.
+_leases_, not locks.
 
 **Concurrent uploads.** Two tabs or two devices reserving at once serialise on
 the per-owner advisory lock, so neither can pass a stale `used` reading. Both
 may upload in parallel once reserved; verification (§8.6) is the only place
-bytes become permanent. Two devices uploading the *same* content both reserve,
+bytes become permanent. Two devices uploading the _same_ content both reserve,
 one verification creates the object row, the second increments `ref_count` and
 refunds the difference. Concurrent renewals of the same lease serialise on the
 same lock, and there is exactly one reservation row per
@@ -664,7 +666,7 @@ source at `master`, read 2026-11-19 — `src/storage/uploader.ts`,
 `src/http/routes/tus/lifecycle.ts` + `tus/index.ts`,
 `migrations/tenant/0015-add-can-insert-object-function.sql` — plus Supabase
 docs on access control, bucket file-size limits and Edge Function limits.
-Hosted behaviour is *presumed* to track that repo; the executable proof
+Hosted behaviour is _presumed_ to track that repo; the executable proof
 against the live platform is the M1 reservation boundary test below, and the
 source reading is not itself the proof.
 
@@ -698,12 +700,12 @@ source reading is not itself the proof.
 
 The four size levels, and what each may be used for:
 
-| Level | Source | Trustworthy? | May be used for |
-|---|---|---|---|
-| Pre-upload declared size | client `Content-Length` (probe 1 `contentLength`) | **No — client-declared** | lease sizing; early rejection of obvious overruns only |
-| Size enforced during transfer | bucket `file_size_limit` (byte-counting stream / TUS `maxSize`) | server-side, but a *ceiling*, not the reservation | aborting runaway transfers |
-| Server-observed final size | `metadata.size` from the backend at probe 2 | **Yes — server-observed** | the reservation gate at commit |
-| Final quota accounting | `usrs-verify` reads the bytes, hashes them, converts the hold at the observed size | server-observed + hash-verified | ledger, `usage`, billing truth |
+| Level                         | Source                                                                             | Trustworthy?                                      | May be used for                                        |
+| ----------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------ |
+| Pre-upload declared size      | client `Content-Length` (probe 1 `contentLength`)                                  | **No — client-declared**                          | lease sizing; early rejection of obvious overruns only |
+| Size enforced during transfer | bucket `file_size_limit` (byte-counting stream / TUS `maxSize`)                    | server-side, but a _ceiling_, not the reservation | aborting runaway transfers                             |
+| Server-observed final size    | `metadata.size` from the backend at probe 2                                        | **Yes — server-observed**                         | the reservation gate at commit                         |
+| Final quota accounting        | `usrs-verify` reads the bytes, hashes them, converts the hold at the observed size | server-observed + hash-verified                   | ledger, `usage`, billing truth                         |
 
 **The policy.** Ownership and key binding are enforced at both probes; the
 **size gate is enforced only at the final probe**, where `size` exists and is
@@ -752,7 +754,7 @@ Consequences:
   Enforcement is at commit, not mid-transfer: between reservation and
   completion a client can push up to the bucket `file_size_limit` of bytes
   (TUS parts, standard streams) that the final probe then rejects and
-  deletes. No row commits and the bytes are removed, but *transient* backend
+  deletes. No row commits and the bytes are removed, but _transient_ backend
   storage is not bounded by the reservation. This is recorded as a known
   limitation (§18), not hidden.
 - **Fallback only if the boundary test fails.** If the M1 test proves the
@@ -803,7 +805,7 @@ server-authoritative:
 - **Revival after lapse.** There is exactly one reservation row per
   `(owner_id, storage_key)`. If a lease lapsed (client slept, tab frozen) and
   the client resumes within a **30-minute grace window**, reserving for the
-  same key *revives the same row* rather than creating a second — usage is
+  same key _revives the same row_ rather than creating a second — usage is
   counted once and double-charging is structurally impossible. Beyond the
   grace window the row is treated as abandoned (§8.2) and a fresh reservation
   is taken.
@@ -828,12 +830,12 @@ Supabase Storage cannot compute SHA-256 server-side (capability matrix, §2), so
 a client-declared hash can never be treated as proof of what was uploaded. Four
 levels are kept strictly separate:
 
-| Level | Source | May be used for |
-|---|---|---|
-| **Declared** `declared_hash` | client (queue, reservation, path naming) | identity of *intent*: idempotency keys, object path, lease binding |
-| **Observed** metadata | `storage.objects` read server-side | authoritative size on disk; quota holds |
+| Level                        | Source                                                        | May be used for                                                                    |
+| ---------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| **Declared** `declared_hash` | client (queue, reservation, path naming)                      | identity of _intent_: idempotency keys, object path, lease binding                 |
+| **Observed** metadata        | `storage.objects` read server-side                            | authoritative size on disk; quota holds                                            |
 | **Verified** `verified_hash` | `usrs-verify` computes SHA-256 from the object's actual bytes | the ledger (`usrs_objects.content_hash`), dedupe, version rows, replica `verified` |
-| **Ledger** state | derived only from verified hashes | billing, `usage`, dedupe eligibility |
+| **Ledger** state             | derived only from verified hashes                             | billing, `usage`, dedupe eligibility                                               |
 
 Rules:
 
@@ -857,7 +859,7 @@ Rules:
   undetected. BYO-verified is therefore **client-attested** integrity —
   weaker than managed verification; UI and reports must distinguish the two
   and must never present a BYO replica's `verified` with the same weight as a
-  `server-computed` one. What remains forbidden in both cases is *declaring* a
+  `server-computed` one. What remains forbidden in both cases is _declaring_ a
   hash without reading bytes.
 - **Mismatch = quarantine.** If the verified hash differs from the declared
   hash, the object is quarantined: replica `error: hash-mismatch`, no ledger
@@ -891,17 +893,17 @@ ledger or dedupe source.
 
 ## 9. Security & privacy (brief §12 requirements — all mandatory)
 
-| Requirement | Design response |
-|---|---|
-| Private buckets | Single private bucket; no public object URLs ever |
-| Owner-scoped access | Storage RLS: `bucket_id = 'usrs-files' AND (storage.foldername(name))[1] = auth.uid()::text` **and `usrs_reservation_covers(auth.uid(), name, metadata)`** — uploads require a live owner-bound lease, with the size gate at the final probe (B1, §8.4, §18); registry tables RLS `owner_id = (select auth.uid())` (C5) |
-| Short-lived signed URLs | ≤ 15 min TTL, created on demand per replica read; never persisted |
-| Encryption in transit/at rest | TLS + provider-managed at-rest encryption (Supabase/Drive/OneDrive all provide this) |
-| E2E encryption | **Deferred by D4 (2026-11-18)** — not a P1–P5 goal. No key management may be introduced incidentally by any phase. When it is revisited, key recovery is designed first (recovery code plus second device), per brief §12 |
-| Minimal OAuth scopes | BYO adapters request `drive.file` (Drive) / `Files.ReadWrite` (OneDrive) — app-created files only; documented per adapter |
-| Explicit provider disconnect | Disconnect = revoke token + user choice: leave copies (default) or purge app-created files (counted and confirmed first) |
-| Account deletion / export | Deletion = purge bucket prefix + registry rows + snapshots (30-day grace); export = existing ZIP + cloud metadata JSON |
-| No credentials in logs | Tokens stay in provider SDK memory; queue records hold no tokens; dist secret-scan gate already in CI [V] |
+| Requirement                   | Design response                                                                                                                                                                                                                                                                                                         |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Private buckets               | Single private bucket; no public object URLs ever                                                                                                                                                                                                                                                                       |
+| Owner-scoped access           | Storage RLS: `bucket_id = 'usrs-files' AND (storage.foldername(name))[1] = auth.uid()::text` **and `usrs_reservation_covers(auth.uid(), name, metadata)`** — uploads require a live owner-bound lease, with the size gate at the final probe (B1, §8.4, §18); registry tables RLS `owner_id = (select auth.uid())` (C5) |
+| Short-lived signed URLs       | ≤ 15 min TTL, created on demand per replica read; never persisted                                                                                                                                                                                                                                                       |
+| Encryption in transit/at rest | TLS + provider-managed at-rest encryption (Supabase/Drive/OneDrive all provide this)                                                                                                                                                                                                                                    |
+| E2E encryption                | **Deferred by D4 (2026-11-18)** — not a P1–P5 goal. No key management may be introduced incidentally by any phase. When it is revisited, key recovery is designed first (recovery code plus second device), per brief §12                                                                                               |
+| Minimal OAuth scopes          | BYO adapters request `drive.file` (Drive) / `Files.ReadWrite` (OneDrive) — app-created files only; documented per adapter                                                                                                                                                                                               |
+| Explicit provider disconnect  | Disconnect = revoke token + user choice: leave copies (default) or purge app-created files (counted and confirmed first)                                                                                                                                                                                                |
+| Account deletion / export     | Deletion = purge bucket prefix + registry rows + snapshots (30-day grace); export = existing ZIP + cloud metadata JSON                                                                                                                                                                                                  |
+| No credentials in logs        | Tokens stay in provider SDK memory; queue records hold no tokens; dist secret-scan gate already in CI [V]                                                                                                                                                                                                               |
 
 ### 9.1 R2 authorization and signing (C4 — P5 only)
 
@@ -928,7 +930,7 @@ credentials held by the browser.
 - **Revocation**: rotating the R2 key requires no client release; in-flight
   presigned URLs expire on their own within the TTL.
 
-*Alternatives considered:* a Worker that proxies every byte (simpler
+_Alternatives considered:_ a Worker that proxies every byte (simpler
 authorization, but all traffic and cost flow through it); long-lived presigned
 URLs (rejected — a copied URL would outlive the session); R2 keys in the browser
 (rejected outright); mirroring through the Supabase bucket (rejected — it
@@ -936,40 +938,40 @@ destroys the independence that D3 exists to provide).
 
 ## 10. Student scenarios (brief §13) — design-level answers
 
-| Scenario | What happens | Recoverable? |
-|---|---|---|
-| Browser data cleared | local replicas gone; cloud registry + objects remain; sign-in restores metadata, bytes re-download on demand (pinned first) | yes |
-| Browser storage partially cleared (IndexedDB only) | upload **intents** survive (§7.2); transfers restart with the same idempotency key; no duplicate objects; UI shows "re-uploading after interruption" | yes |
-| Browser storage partially cleared (localStorage only) | boot scan lists local blobs as `orphan-local`; nothing is deleted or uploaded; adoption is offered (§7.3) | yes |
-| A local file exceeds the managed-cloud cap | stays usable locally, labelled `managed-limit`, uploadable to BYO; never truncated or silently skipped (§1.3) | yes |
-| Opening an older app build after USRS has run | materials list works unchanged; the USRS key is invisible to it and preserved; reconciliation restores status on return (C1) | yes |
-| Guest data migrated into an account | files copied and checksum-verified before guest copies are retired; interrupted runs resume (C2) | yes |
-| Device lost / changed | same as above from the new device; pinned set re-materialises | yes |
-| No internet for days | full offline feature set; file ops queue; versions/replicas reconcile on reconnect | yes |
-| Local storage full | eviction of unpinned caches (never remote); pinned files preserved; dashboard warns | yes |
-| Cloud quota exhausted | uploads pause with clear status; downloads/offline unaffected | yes |
-| Provider unavailable | files with remaining replicas still open; queue retries; status shows which location failed | yes |
-| Upload interrupted | resume/restart via idempotent queue; verification gate | yes |
-| Reservation lapses during a long upload session | lease renews on every committed chunk and heartbeat; resume inside the grace window revives the same row; no double-counting (§8.5) | yes |
-| Upload claims a checksum it did not produce (lying or tampering client) | server-side verification computes the real hash; mismatch ⇒ quarantined and purged with **no ledger row and no dedupe** — the observed hash is kept only in the verification result (audit record); never charged less, never deduped falsely (§8.6) | yes |
-| Accidental deletion | 30-day trash; restore returns file + metadata | yes |
-| Wrong deletion synced everywhere | trash window is server-side: versions survive the sync | yes |
-| Account deleted | 30-day grace then full purge; export beforehand is always available | by design |
-| Provider disconnected | default: copies stay in that provider; explicit purge option with counts | user choice |
-| Two devices edit offline | structured data: unchanged (existing reconciliation); **files are content-addressed** — concurrent uploads create two versions, both recoverable (no silent loss) | yes |
-| Local DB corrupted | cloud registry is authoritative for metadata; local bytes re-verified by checksum on access | yes |
-| Wants to export everything | ZIP v1 (preserved) + metadata JSON; BYO copies remain student-owned | yes |
-| Wants to migrate providers | replica-set model: add new provider, copy, verify, retire old — per file, verifiable | yes |
+| Scenario                                                                | What happens                                                                                                                                                                                                                                         | Recoverable? |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| Browser data cleared                                                    | local replicas gone; cloud registry + objects remain; sign-in restores metadata, bytes re-download on demand (pinned first)                                                                                                                          | yes          |
+| Browser storage partially cleared (IndexedDB only)                      | upload **intents** survive (§7.2); transfers restart with the same idempotency key; no duplicate objects; UI shows "re-uploading after interruption"                                                                                                 | yes          |
+| Browser storage partially cleared (localStorage only)                   | boot scan lists local blobs as `orphan-local`; nothing is deleted or uploaded; adoption is offered (§7.3)                                                                                                                                            | yes          |
+| A local file exceeds the managed-cloud cap                              | stays usable locally, labelled `managed-limit`, uploadable to BYO; never truncated or silently skipped (§1.3)                                                                                                                                        | yes          |
+| Opening an older app build after USRS has run                           | materials list works unchanged; the USRS key is invisible to it and preserved; reconciliation restores status on return (C1)                                                                                                                         | yes          |
+| Guest data migrated into an account                                     | files copied and checksum-verified before guest copies are retired; interrupted runs resume (C2)                                                                                                                                                     | yes          |
+| Device lost / changed                                                   | same as above from the new device; pinned set re-materialises                                                                                                                                                                                        | yes          |
+| No internet for days                                                    | full offline feature set; file ops queue; versions/replicas reconcile on reconnect                                                                                                                                                                   | yes          |
+| Local storage full                                                      | eviction of unpinned caches (never remote); pinned files preserved; dashboard warns                                                                                                                                                                  | yes          |
+| Cloud quota exhausted                                                   | uploads pause with clear status; downloads/offline unaffected                                                                                                                                                                                        | yes          |
+| Provider unavailable                                                    | files with remaining replicas still open; queue retries; status shows which location failed                                                                                                                                                          | yes          |
+| Upload interrupted                                                      | resume/restart via idempotent queue; verification gate                                                                                                                                                                                               | yes          |
+| Reservation lapses during a long upload session                         | lease renews on every committed chunk and heartbeat; resume inside the grace window revives the same row; no double-counting (§8.5)                                                                                                                  | yes          |
+| Upload claims a checksum it did not produce (lying or tampering client) | server-side verification computes the real hash; mismatch ⇒ quarantined and purged with **no ledger row and no dedupe** — the observed hash is kept only in the verification result (audit record); never charged less, never deduped falsely (§8.6) | yes          |
+| Accidental deletion                                                     | 30-day trash; restore returns file + metadata                                                                                                                                                                                                        | yes          |
+| Wrong deletion synced everywhere                                        | trash window is server-side: versions survive the sync                                                                                                                                                                                               | yes          |
+| Account deleted                                                         | 30-day grace then full purge; export beforehand is always available                                                                                                                                                                                  | by design    |
+| Provider disconnected                                                   | default: copies stay in that provider; explicit purge option with counts                                                                                                                                                                             | user choice  |
+| Two devices edit offline                                                | structured data: unchanged (existing reconciliation); **files are content-addressed** — concurrent uploads create two versions, both recoverable (no silent loss)                                                                                    | yes          |
+| Local DB corrupted                                                      | cloud registry is authoritative for metadata; local bytes re-verified by checksum on access                                                                                                                                                          | yes          |
+| Wants to export everything                                              | ZIP v1 (preserved) + metadata JSON; BYO copies remain student-owned                                                                                                                                                                                  | yes          |
+| Wants to migrate providers                                              | replica-set model: add new provider, copy, verify, retire old — per file, verifiable                                                                                                                                                                 | yes          |
 
 ## 11. Phased implementation plan (proposal — each phase needs approval)
 
-| Phase | Delivers | Preserves |
-|---|---|---|
-| **P1 — Foundation** | provider interface (§2) with upload sessions; Supabase adapter; registry + object ledger + reservation tables and their enforcement functions; durable-intent queue with reconstruction/loss recovery (§7); upload/download/verify behind a flag; sibling USRS metadata key (no v3 migration) | ZIP export/import unchanged; structured sync unchanged; offline behavior unchanged |
-| **P2 — Policy & dashboard** | smart policy + pinning; eviction; storage dashboard (four budget lines, pending, failed, last-verified backup) | P1 behavior when untouched |
-| **P3 — Protection** | versioning with exact ledger accounting (K=3); 30-day trash (server-enforced); daily snapshots with declared coverage and three restore modes (§6) | snapshot restore reuses validated import path |
-| **P4 — BYO cloud** | Drive + OneDrive adapters with real capability declarations; OAuth consent flows; disconnect flows | managed provider unchanged |
-| **P5 — Resilience** | independent backup destination on R2 with the signing service (§9.1, C4); provider migration tooling | all previous phases |
+| Phase                       | Delivers                                                                                                                                                                                                                                                                                      | Preserves                                                                          |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| **P1 — Foundation**         | provider interface (§2) with upload sessions; Supabase adapter; registry + object ledger + reservation tables and their enforcement functions; durable-intent queue with reconstruction/loss recovery (§7); upload/download/verify behind a flag; sibling USRS metadata key (no v3 migration) | ZIP export/import unchanged; structured sync unchanged; offline behavior unchanged |
+| **P2 — Policy & dashboard** | smart policy + pinning; eviction; storage dashboard (four budget lines, pending, failed, last-verified backup)                                                                                                                                                                                | P1 behavior when untouched                                                         |
+| **P3 — Protection**         | versioning with exact ledger accounting (K=3); 30-day trash (server-enforced); daily snapshots with declared coverage and three restore modes (§6)                                                                                                                                            | snapshot restore reuses validated import path                                      |
+| **P4 — BYO cloud**          | Drive + OneDrive adapters with real capability declarations; OAuth consent flows; disconnect flows                                                                                                                                                                                            | managed provider unchanged                                                         |
+| **P5 — Resilience**         | independent backup destination on R2 with the signing service (§9.1, C4); provider migration tooling                                                                                                                                                                                          | all previous phases                                                                |
 
 Data migration: **no envelope version bump and no in-place rewrite** (C1).
 USRS adds the sibling key `studydesk.materials.usrs`; existing files acquire a
@@ -982,20 +984,20 @@ a file phase inside the existing merge path (C2).
 
 Recommendations are research-backed (see §15). **All nine decisions below were
 ruled on by the product owner on 2026-11-18**; the ruling is recorded verbatim
-in §12.1. A ruling is *not* approval to implement — M1 still requires its own
+in §12.1. A ruling is _not_ approval to implement — M1 still requires its own
 sign-off (§14).
 
-| ID | Decision | Recommendation | Product-owner ruling |
-|---|---|---|---|
-| D1 | Free cloud allowance size | **500 MB live content**, whole-bucket design: 1 GB bucket hard cap, 250 MB versions, 200 MB snapshots (§8) | **Agreed provisionally**, subject to cost validation |
-| D2 | Where daily snapshots live | **Supabase `usrs_backups`**, gzip, 7 daily + 4 weekly, 200 MB budget | **Agreed**, provided snapshots are explicitly documented as *non-independent* backups |
-| D3 | Independent backup destination | **Cloudflare R2 in P5** ($0 ≤10 GB, no egress); BYO mirror as a later opt-in | **Agreed** as the proposed destination |
-| D4 | E2E encryption timing | defer; design key-recovery first | **Deferred** until key recovery and multi-device implications are designed |
-| D5 | Version retention (K per file) | **K=3 + 2× per-file byte cap** | **Agreed provisionally**, subject to storage-cost validation |
-| D6 | Structured-data merge strategies beyond document-LWW | separate initiative after USRS P1 | **Split out** — remains a separate architectural initiative |
-| D7 | Confirm 30-day trash window | yes — matches Notion/Drive/OneDrive | **Agreed** |
-| D8 | Free-tier recovery policy | trash, versions and snapshots stay free; never gate recovery behind payment | **Agreed — binding principle**: recovery and export of existing student data are never paywalled |
-| D9 | Upload cap above 50 MB on free tier | keep 50 MB; route larger files to BYO destinations | **Agreed provisionally**, subject to provider and student-needs research |
+| ID  | Decision                                             | Recommendation                                                                                             | Product-owner ruling                                                                             |
+| --- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| D1  | Free cloud allowance size                            | **500 MB live content**, whole-bucket design: 1 GB bucket hard cap, 250 MB versions, 200 MB snapshots (§8) | **Agreed provisionally**, subject to cost validation                                             |
+| D2  | Where daily snapshots live                           | **Supabase `usrs_backups`**, gzip, 7 daily + 4 weekly, 200 MB budget                                       | **Agreed**, provided snapshots are explicitly documented as _non-independent_ backups            |
+| D3  | Independent backup destination                       | **Cloudflare R2 in P5** ($0 ≤10 GB, no egress); BYO mirror as a later opt-in                               | **Agreed** as the proposed destination                                                           |
+| D4  | E2E encryption timing                                | defer; design key-recovery first                                                                           | **Deferred** until key recovery and multi-device implications are designed                       |
+| D5  | Version retention (K per file)                       | **K=3 + 2× per-file byte cap**                                                                             | **Agreed provisionally**, subject to storage-cost validation                                     |
+| D6  | Structured-data merge strategies beyond document-LWW | separate initiative after USRS P1                                                                          | **Split out** — remains a separate architectural initiative                                      |
+| D7  | Confirm 30-day trash window                          | yes — matches Notion/Drive/OneDrive                                                                        | **Agreed**                                                                                       |
+| D8  | Free-tier recovery policy                            | trash, versions and snapshots stay free; never gate recovery behind payment                                | **Agreed — binding principle**: recovery and export of existing student data are never paywalled |
+| D9  | Upload cap above 50 MB on free tier                  | keep 50 MB; route larger files to BYO destinations                                                         | **Agreed provisionally**, subject to provider and student-needs research                         |
 
 ### 12.1 Decision log — product owner, 2026-11-18
 
@@ -1006,7 +1008,7 @@ provisional.
   Validation input already exists: the cost model (provider research §7) prices
   Light/Typical/Heavy profiles and shows 500 MB live + 250 MB versions + 200 MB
   snapshots fits inside the free 1 GB bucket. What would change the number is
-  *observed* usage, not further modelling: if real student libraries exceed
+  _observed_ usage, not further modelling: if real student libraries exceed
   ~500 MB before the first semester ends, the choice is BYO/R2 overflow (free at
   this scale) or Supabase Pro at $25/mo — not a smaller free tier.
 - **D2 — "Agree with Supabase snapshots, provided they are explicitly
@@ -1016,7 +1018,7 @@ provisional.
   requirement. Treated as a **release gate for P3**: the snapshot UI must not
   carry a backup badge that implies independence.
 - **D3 — "Agree with Cloudflare R2 as the proposed independent backup
-  destination."** Stays a *proposal* inside P5; P5 does not start until the
+  destination."** Stays a _proposal_ inside P5; P5 does not start until the
   provider account, presigning path (Edge Function or Worker) and the
   "independently backed up" wording are specified.
 - **D4 — "Defer end-to-end encryption until key recovery and multi-device
@@ -1034,7 +1036,7 @@ provisional.
   changing it is a product decision, not a configuration toggle.
 - **D8 — "YES. Recovery and export of existing student data must never be
   paywalled."** Binding. Consequences: trash, versions, snapshots and ZIP export
-  are available on the free tier; any future paid tier sells *capacity*
+  are available on the free tier; any future paid tier sells _capacity_
   (storage, versions beyond K, BYO conveniences), never access to existing data.
   This is a constraint on monetisation design, not just on USRS.
 - **D9 — "Provisionally agree with the 50 MB per-file limit, subject to provider
@@ -1043,35 +1045,36 @@ provisional.
   research §1.1), while BYO destinations allow far larger files (Drive resumable
   sessions; OneDrive upload sessions — provider research §4.3, §5.1) and
   competitor file caps range from 5 MB (Obsidian Standard) to 200 MB (Obsidian
-  Plus) (research §1.6). The provisional cap is therefore *platform-bound, not
-  product-chosen*; the open sub-question is whether BYO uploads above 50 MB
+  Plus) (research §1.6). The provisional cap is therefore _platform-bound, not
+  product-chosen_; the open sub-question is whether BYO uploads above 50 MB
   should be allowed in P4. The decision is now expressed in bytes per §1.3:
   managed cap 50,000,000 B, local ingest 52,428,800 B (50 MiB). D9 governs the
-  *managed* cap only; it never constrains local files or BYO destinations.
+  _managed_ cap only; it never constrains local files or BYO destinations.
 
 ## 13. Risks & trade-offs
 
-| Risk | Mitigation |
-|---|---|
-| IndexedDB eviction (browsers may evict under pressure) | `navigator.storage.persist()` requested and its result surfaced; the queue is derived, so eviction costs only progress; pinned files re-download; verification repairs `missing` replicas |
-| localStorage eviction or clearing | intent also lives in the cloud registry; the boot orphan scan re-adopts blobs; nothing is auto-deleted (§7.3) |
-| MB vs MiB ambiguity in provider limits | every limit is bytes; the managed cap takes the conservative reading; an M1 boundary test records the observed platform value (§1.3) |
-| Reservation leaks or concurrent overshoot | 2 h leases that stop counting at expiry; per-owner advisory lock; completion is the only commit point; sweeper purges unreferenced objects (§8.2) |
-| Downgrade to an older app build | sibling keys and distinct format strings; no envelope bump; verified against the deployed parser (C1) |
-| Restore overwrites live data | merge is the default; full restore requires a pre-restore safety snapshot plus staging validation (§6 item 5) |
-| localStorage metadata growth (replica sets) | envelope stays small: metadata rows only, no hashes-of-hashes bloat; cap tracked replicas per file |
-| Cost creep from versioning | K=3 + 2× byte cap; content-hash dedupe; whole-bucket quota accounting (§8) |
-| Quota exhausted by history, not by content (Obsidian's documented failure) | versions and snapshots are trimmed automatically and shown in the dashboard *before* the wall; uploads pause, they do not fail |
-| Same-project snapshots mistaken for a backup | dashboard wording states the protection boundary; manual ZIP labelled as the independent copy until D3 |
-| OAuth scope mistakes on BYO | `drive.file`-class scopes only; adapter capability table reviewed before P4 |
-| Pipeline bugs corrupt bytes | checksum verify on every transfer; server-side immutable hash-path objects; no in-place overwrites |
-| Silent regression of offline behaviour (reported in competitor changelogs) | CI test boots the built app with the network blocked and asserts all ten collections render |
-| Migration damages trust (competitor precedent) | additive-only envelopes, v1 ZIP always importable, documented rollback |
-| Feature-flag drift | P1 ships dark (no UI exposure) until P2 dashboard makes status visible |
+| Risk                                                                       | Mitigation                                                                                                                                                                                |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| IndexedDB eviction (browsers may evict under pressure)                     | `navigator.storage.persist()` requested and its result surfaced; the queue is derived, so eviction costs only progress; pinned files re-download; verification repairs `missing` replicas |
+| localStorage eviction or clearing                                          | intent also lives in the cloud registry; the boot orphan scan re-adopts blobs; nothing is auto-deleted (§7.3)                                                                             |
+| MB vs MiB ambiguity in provider limits                                     | every limit is bytes; the managed cap takes the conservative reading; an M1 boundary test records the observed platform value (§1.3)                                                      |
+| Reservation leaks or concurrent overshoot                                  | 2 h leases that stop counting at expiry; per-owner advisory lock; completion is the only commit point; sweeper purges unreferenced objects (§8.2)                                         |
+| Downgrade to an older app build                                            | sibling keys and distinct format strings; no envelope bump; verified against the deployed parser (C1)                                                                                     |
+| Restore overwrites live data                                               | merge is the default; full restore requires a pre-restore safety snapshot plus staging validation (§6 item 5)                                                                             |
+| localStorage metadata growth (replica sets)                                | envelope stays small: metadata rows only, no hashes-of-hashes bloat; cap tracked replicas per file                                                                                        |
+| Cost creep from versioning                                                 | K=3 + 2× byte cap; content-hash dedupe; whole-bucket quota accounting (§8)                                                                                                                |
+| Quota exhausted by history, not by content (Obsidian's documented failure) | versions and snapshots are trimmed automatically and shown in the dashboard _before_ the wall; uploads pause, they do not fail                                                            |
+| Same-project snapshots mistaken for a backup                               | dashboard wording states the protection boundary; manual ZIP labelled as the independent copy until D3                                                                                    |
+| OAuth scope mistakes on BYO                                                | `drive.file`-class scopes only; adapter capability table reviewed before P4                                                                                                               |
+| Pipeline bugs corrupt bytes                                                | checksum verify on every transfer; server-side immutable hash-path objects; no in-place overwrites                                                                                        |
+| Silent regression of offline behaviour (reported in competitor changelogs) | CI test boots the built app with the network blocked and asserts all ten collections render                                                                                               |
+| Migration damages trust (competitor precedent)                             | additive-only envelopes, v1 ZIP always importable, documented rollback                                                                                                                    |
+| Feature-flag drift                                                         | P1 ships dark (no UI exposure) until P2 dashboard makes status visible                                                                                                                    |
 
 ## 14. First implementation milestone (for approval — not authorized)
 
 **Proposed Milestone USRS-M1** = Phase 1 Foundation, scoped as:
+
 1. `StorageProvider` + `ProviderCapabilities` (§2) and the `SupabaseStorageAdapter`
    with upload sessions, progress reporting, retry/backoff, reconciliation and
    auth-expiry handling
@@ -1103,7 +1106,7 @@ The acceptance criteria that gate M1 are listed per revision in §16 and §17.
 
 **Approval still required on: the architecture in §1–§11 and milestone M1
 (§14).** The research reports have been reviewed and decisions D1–D9 ruled on
-(§12.1); those rulings are *not* authorisation to implement. On approval,
+(§12.1); those rulings are _not_ authorisation to implement. On approval,
 implementation proceeds phase by phase with its own PRs and production-change
 checklist (SQL migration and any Supabase dashboard change require separate
 explicit approval). Until then: no schema migration, no bucket, no new
@@ -1126,7 +1129,7 @@ Seven changes came out of them.
 1. **Quota is whole-bucket, not per-feature (§8).** Supabase Free is 1 GB with a
    50 MB per-file cap and the next step is $25/mo. Obsidian's best-documented
    complaint is quota exhaustion caused by version history, which stops sync
-   entirely. So versions and snapshots get explicit budgets *inside* the same
+   entirely. So versions and snapshots get explicit budgets _inside_ the same
    1 GB, with automatic trimming, and uploads pause rather than fail.
 2. **Free allowance set at 500 MB live content (§8, D1).** Benchmarked against
    Zotero (300 MB free file storage, paid from $20/yr) and Obsidian (1 GB on a
@@ -1139,9 +1142,9 @@ Seven changes came out of them.
    (30 days since 2020) and OneDrive (~30 days) converge on the same window.
    Matching it means no explanation is needed and no surprise at day 31.
 5. **Pending-work visibility promoted to a hard requirement (§7).** Todoist's
-   own documentation warns that offline changes are *deleted* if the app closes
+   own documentation warns that offline changes are _deleted_ if the app closes
    before syncing; OneNote users are told never to sign out because it clears
-   the cache. The durable *intent* must therefore be visible ("N files waiting"),
+   the cache. The durable _intent_ must therefore be visible ("N files waiting"),
    and clearing local data must never be a step in a normal flow.
 6. **Snapshot-layer honesty (§6, D2).** Same-project backups do not survive
    project loss. The dashboard must distinguish "backed up" (device loss / user
@@ -1331,7 +1334,7 @@ implementation (duplicate validation is how integrity bugs ship); full restore a
 the only mode (destructive by default).
 
 **Failure behaviour.** Any unreadable key fails the whole snapshot and keeps the
-previous one; the dashboard shows the last *successful* time. Mid-restore
+previous one; the dashboard shows the last _successful_ time. Mid-restore
 failure discards staging and leaves live data untouched. A newer snapshot schema
 is refused with a clear message rather than partially applied. Budget pressure
 trims the oldest snapshot, never the newest.
@@ -1581,7 +1584,7 @@ parameters. Ledger rows, version rows, dedupe eligibility and replica
 quarantine (no ledger row, no dedupe candidate; the observed hash is retained
 only in the verification result (audit record) on the quarantined reservation —
 §18 B3; hold released, object purged after 24 h, re-upload prompt). BYO
-verification is a client *read-back* of actual bytes: it proves what the client
+verification is a client _read-back_ of actual bytes: it proves what the client
 received, not server-side integrity against a malicious client (§8.6, §18);
 declaring without reading is what is forbidden.
 
@@ -1623,7 +1626,7 @@ caching guidance). §8.2's tables and §9's policy row now use this spelling;
 `usrs_reservation_covers` takes `p_owner` in that same sense.
 
 **Alternatives considered.** `user_id` (collides mentally with auth.users
-conventions but is not the owner of *files*); `owner` (ambiguous, and the
+conventions but is not the owner of _files_); `owner` (ambiguous, and the
 review flagged exactly this); per-table variations (rejected — the point is
 one greppable rule).
 
@@ -1648,7 +1651,7 @@ cloud locations. Local bytes are **presence, not status**:
 file-level availability labels are `local-only` (local bytes +
 `desiredState: 'local-only'`), `pinned`, `cached`, `cloud-only`. The §7.1
 table is the only replica-status vocabulary; a UI file badge is always
-*availability label × best cloud replica status*.
+_availability label × best cloud replica status_.
 
 **Alternatives considered.** Keep `local-only` as a replica status (a local
 copy has no transfer lifecycle to model — the status machine would be empty
@@ -1749,7 +1752,7 @@ assert no committed row, stored bytes deleted, hold never `consumed`,
 ### B3 — Mismatch outcome made unambiguous
 
 **Problem.** §8.6's rule said a mismatch creates **no ledger row**, but its
-own acceptance test said "the ledger records the *actual* content hash", and
+own acceptance test said "the ledger records the _actual_ content hash", and
 §17 B3's acceptance line repeated the contradiction. One outcome had to win.
 
 **Chosen outcome (normative: §8.6; §17 B3 corrected in place; §14 item 6).**
@@ -1806,7 +1809,7 @@ three).
 
 **Failure behaviour.** A truncated or corrupted BYO replica is caught by its
 read-back and re-queued. A malicious BYO client asserting a false hash is
-*not* caught — that is the documented limit of the trust level, and the reason
+_not_ caught — that is the documented limit of the trust level, and the reason
 `verifiedBy` exists. M1's adapter contract already rejects declaring a hash
 without reading bytes; the new fixtures additionally assert the distinction
 is recorded.

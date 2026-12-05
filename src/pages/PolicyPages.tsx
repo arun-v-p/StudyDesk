@@ -63,8 +63,8 @@ export function PrivacyPolicyPage() {
         StudyDesk is a local-first study planner, and an account is required to access its
         workspace. Local-first describes how the application stores and handles your data; it does
         not mean that anonymous or guest access is available. This notice explains what the
-        application stores in your browser and what is sent to third-party services when you sign
-        in or enable cloud sync.
+        application stores in your browser and what is sent to third-party services when you sign in
+        or enable cloud sync.
       </p>
 
       <PolicySection title="Who operates StudyDesk">
@@ -153,12 +153,11 @@ export function PrivacyPolicyPage() {
 
       <PolicySection title="Legacy data transfer and backups">
         <p>
-          StudyDesk does not provide anonymous or guest access. A browser may still contain
-          unscoped local records created by an earlier version, before sign-in was required. After
-          signing in, Settings can offer an explicit, confirmed import of those legacy records into
-          the authenticated profile; existing account records win ID conflicts and the original
-          legacy copy remains unchanged. Imported records may sync if that account has cloud sync
-          enabled.
+          StudyDesk does not provide anonymous or guest access. A browser may still contain unscoped
+          local records created by an earlier version, before sign-in was required. After signing
+          in, Settings can offer an explicit, confirmed import of those legacy records into the
+          authenticated profile; existing account records win ID conflicts and the original legacy
+          copy remains unchanged. Imported records may sync if that account has cloud sync enabled.
         </p>
         <p>
           A complete ZIP backup is created in your browser and downloaded for you to store. It
@@ -271,8 +270,8 @@ export function TermsOfServicePage() {
           application uses the email-link flow for sign-in and new-account access; it does not
           provide a separate registration form, email/password sign-in, or password reset. Whether
           new accounts are allowed and whether email confirmation is required depend on Supabase
-          project settings that cannot be verified from this repository. Use only an account you
-          are authorized to access, and protect access to its email or Google account.
+          project settings that cannot be verified from this repository. Use only an account you are
+          authorized to access, and protect access to its email or Google account.
         </p>
         <p>
           Sign-out switches away from the authenticated local profile but does not delete local

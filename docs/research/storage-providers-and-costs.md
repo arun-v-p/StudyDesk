@@ -22,15 +22,15 @@ Supabase Storage is the candidate "StudyDesk-managed cloud storage" since StudyD
 
 **Verified fact** — [Supabase Pricing](https://supabase.com/pricing), [Storage pricing docs](https://supabase.com/docs/guides/storage/pricing), [Billing docs](https://supabase.com/docs/guides/platform/billing-on-supabase) (accessed 2026-11-17):
 
-| Meter | Free | Pro ($25/mo base) | Overage |
-| --- | --- | --- | --- |
-| File storage | **1 GB** | **100 GB** | $0.0213/GB-month (metered as $0.00002919/GB-hr) |
-| Egress (uncached, unified across DB/Auth/Storage/Functions) | 5 GB | 250 GB | $0.09/GB |
-| Cached egress (CDN cache hits, storage only) | 5 GB | 250 GB | $0.03/GB |
-| Max file upload size (global setting) | **50 MB** | **500 GB** | — |
-| CDN | Basic CDN | Smart CDN | — |
-| Image transformations | Not included | 100 origin images | $5 per 1,000 origin images |
-| Other | 2 projects, paused after 1 week inactivity | No pausing; spend cap on by default | — |
+| Meter                                                       | Free                                       | Pro ($25/mo base)                   | Overage                                         |
+| ----------------------------------------------------------- | ------------------------------------------ | ----------------------------------- | ----------------------------------------------- |
+| File storage                                                | **1 GB**                                   | **100 GB**                          | $0.0213/GB-month (metered as $0.00002919/GB-hr) |
+| Egress (uncached, unified across DB/Auth/Storage/Functions) | 5 GB                                       | 250 GB                              | $0.09/GB                                        |
+| Cached egress (CDN cache hits, storage only)                | 5 GB                                       | 250 GB                              | $0.03/GB                                        |
+| Max file upload size (global setting)                       | **50 MB**                                  | **500 GB**                          | —                                               |
+| CDN                                                         | Basic CDN                                  | Smart CDN                           | —                                               |
+| Image transformations                                       | Not included                               | 100 origin images                   | $5 per 1,000 origin images                      |
+| Other                                                       | 2 projects, paused after 1 week inactivity | No pausing; spend cap on by default | —                                               |
 
 Notes:
 
@@ -38,7 +38,7 @@ Notes:
 - **Verified fact** — the 50 MB free-plan upload ceiling and the 500 GB paid ceiling come from the pricing page and the usage docs; buckets can set a lower per-bucket limit, never higher ([Supabase pricing](https://supabase.com/pricing); corroborated by [Plutonapps summary, checked 2026-11-06](https://www.plutonapps.com/resources/lovable-supabase-storage-quota)).
 - **Verified fact** — on the Free plan, exceeding egress/storage quotas leads to notification → grace period → restrictions (project pause / read-only / HTTP 402), never overage billing; spend caps work the same way on Pro ([Egress docs](https://supabase.com/docs/guides/storage/serving/bandwidth); behavior corroborated by AxonBuild's 2026 analysis — Research finding for the enforcement details).
 - **Verified fact** — the number of buckets per project is not published as a hard numeric limit in the docs reviewed; treat any specific bucket-count claim (e.g. "100 buckets") as **unverified**.
-- **Research finding** — the egress quota is organization-wide and *unified*: database, auth, edge-function, and storage downloads all draw from the same uncached egress pool ([Bandwidth & Storage Egress](https://supabase.com/docs/guides/storage/serving/bandwidth); [billing docs](https://supabase.com/docs/guides/platform/billing-on-supabase)).
+- **Research finding** — the egress quota is organization-wide and _unified_: database, auth, edge-function, and storage downloads all draw from the same uncached egress pool ([Bandwidth & Storage Egress](https://supabase.com/docs/guides/storage/serving/bandwidth); [billing docs](https://supabase.com/docs/guides/platform/billing-on-supabase)).
 
 ### 1.2 Resumable / TUS uploads
 
@@ -99,15 +99,15 @@ Candidate as alternative primary or independent backup destination.
 
 **Verified fact** — [R2 Pricing docs](https://developers.cloudflare.com/r2/pricing/) (updated Oct 30, 2026; accessed 2026-11-17), [Cloudflare pricing](https://www.cloudflare.com/pricing.md):
 
-| Component | Free tier (monthly) | Paid rate |
-| --- | --- | --- |
-| Standard storage | **10 GB-month** | $0.015/GB-month |
-| Infrequent Access storage | — (free tier does not apply) | $0.01/GB-month + $0.01/GB retrieval; 30-day minimum storage duration |
-| Class A operations (write/list: PutObject, CreateMultipartUpload, UploadPart, ListObjects…) | **1 million** | $4.50/million |
-| Class B operations (read: GetObject, HeadObject…) | **10 million** | $0.36/million |
-| Egress to internet | **Free** | **Free** (all storage classes) |
-| Buckets | First 100,000 included | $0.10 per additional bucket/month |
-| Free operations | DeleteObject, DeleteBucket, AbortMultipartUpload | — |
+| Component                                                                                   | Free tier (monthly)                              | Paid rate                                                            |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------- |
+| Standard storage                                                                            | **10 GB-month**                                  | $0.015/GB-month                                                      |
+| Infrequent Access storage                                                                   | — (free tier does not apply)                     | $0.01/GB-month + $0.01/GB retrieval; 30-day minimum storage duration |
+| Class A operations (write/list: PutObject, CreateMultipartUpload, UploadPart, ListObjects…) | **1 million**                                    | $4.50/million                                                        |
+| Class B operations (read: GetObject, HeadObject…)                                           | **10 million**                                   | $0.36/million                                                        |
+| Egress to internet                                                                          | **Free**                                         | **Free** (all storage classes)                                       |
+| Buckets                                                                                     | First 100,000 included                           | $0.10 per additional bucket/month                                    |
+| Free operations                                                                             | DeleteObject, DeleteBucket, AbortMultipartUpload | —                                                                    |
 
 - **Verified fact** — usage is rounded **up** to the next billing unit (1.1 GB-month bills as 2) ([R2 pricing](https://developers.cloudflare.com/r2/pricing/)).
 - **Research finding** — enabling R2 requires adding a payment method to the Cloudflare account (commonly reported; not verified against official docs this session) — **unverified detail**.
@@ -124,7 +124,7 @@ Candidate as alternative primary or independent backup destination.
 
 ### 2.3 Relevance
 
-**Inference:** R2's 10 GB free tier + zero egress fees make it the strongest low-cost option for StudyDesk's *backup destination* and for *attachment overflow* beyond Supabase's 1 GB free tier. The architectural catch: a pure-static PWA cannot safely hold the R2 secret access key, so presigned-URL generation needs a tiny trusted signer (a Cloudflare Worker on the free plan, or a Supabase Edge Function holding R2 credentials). That is a backend of sorts, though it can stay free at StudyDesk scale — see §8.
+**Inference:** R2's 10 GB free tier + zero egress fees make it the strongest low-cost option for StudyDesk's _backup destination_ and for _attachment overflow_ beyond Supabase's 1 GB free tier. The architectural catch: a pure-static PWA cannot safely hold the R2 secret access key, so presigned-URL generation needs a tiny trusted signer (a Cloudflare Worker on the free plan, or a Supabase Edge Function holding R2 credentials). That is a backend of sorts, though it can stay free at StudyDesk scale — see §8.
 
 ---
 
@@ -165,7 +165,7 @@ Candidate as alternative primary or independent backup destination.
 
 **Verified fact** — [Choose Google Drive API scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth), [appDataFolder guide](https://developers.google.com/workspace/drive/api/guides/appdata) (accessed 2026-11-17):
 
-- `https://www.googleapis.com/auth/drive.file` (**non-sensitive**): create/modify only files the app created or that the user opened/shared via the Picker. Implication: files *created by the app* are fully manageable with this scope — good for a StudyDesk-managed Drive folder. It does **not** grant access to other files (404 by design) — confirmed by Google Developer Forum discussion, Feb 2026 ([source](https://discuss.google.dev/t/how-to-download-file-from-google-drive-with-drive-file-scope/332290) — Research finding).
+- `https://www.googleapis.com/auth/drive.file` (**non-sensitive**): create/modify only files the app created or that the user opened/shared via the Picker. Implication: files _created by the app_ are fully manageable with this scope — good for a StudyDesk-managed Drive folder. It does **not** grant access to other files (404 by design) — confirmed by Google Developer Forum discussion, Feb 2026 ([source](https://discuss.google.dev/t/how-to-download-file-from-google-drive-with-drive-file-scope/332290) — Research finding).
 - `https://www.googleapis.com/auth/drive.appdata` (**non-sensitive**): access only to the hidden per-app `appDataFolder`. Constraints: contents are hidden from the user and other apps, **cannot be shared, moved across spaces, or trashed** ("Files within the Application Data folder cannot be trashed"), and the folder **is deleted when the user uninstalls the app from Drive or deletes the app's data folder** — a real data-loss vector USRS must warn about.
 - `https://www.googleapis.com/auth/drive` (**restricted**): full access; requires verification, and apps storing restricted-scope data on servers need a security assessment — avoid ([scopes guide](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)).
 - App verification: non-sensitive scopes need only basic verification; unverified apps display a warning screen during testing.
@@ -254,27 +254,27 @@ Candidate as alternative primary or independent backup destination.
 - **Google Drive**: trash = soft delete with **30-day auto-purge**, restore via `trashed: false`, trash counts against quota ([Drive delete guide](https://developers.google.com/workspace/drive/api/guides/delete) — Verified fact). Note `appDataFolder` files **cannot be trashed** — deletes there are immediate and permanent ([appDataFolder guide](https://developers.google.com/workspace/drive/api/guides/appdata) — Verified fact).
 - **OneDrive**: recycle bin ~**30 days personal / 93 days work-school** (two-stage), bin contents count against quota, personal bin full → earliest items purged after ~3 days ([storage FAQs](https://support.microsoft.com/en-us/onedrive/microsoft-storage-faqs) + Microsoft Q&A — Verified fact for quota-counting; Research finding for exact day counts).
 - **Supabase Storage**: **no trash** — "Deleted objects are permanently removed and cannot be restored"; S3 versioning unsupported ([S3 compat](https://supabase.com/docs/guides/storage/s3/compatibility) — Verified fact).
-- **Inference / Recommendation:** USRS must implement soft-delete at the **metadata layer** (e.g. `attachments.deleted_at`, `deleted_by`, purge-after timestamp), with the trash window enforced by USRS regardless of provider behavior. Providers' own trash becomes a *secondary* safety net where it exists (Drive/OneDrive), and is irrelevant on Supabase/R2. This keeps ~30-day recovery semantics uniform across the three provider classes and survives a user emptying their Drive trash.
+- **Inference / Recommendation:** USRS must implement soft-delete at the **metadata layer** (e.g. `attachments.deleted_at`, `deleted_by`, purge-after timestamp), with the trash window enforced by USRS regardless of provider behavior. Providers' own trash becomes a _secondary_ safety net where it exists (Drive/OneDrive), and is irrelevant on Supabase/R2. This keeps ~30-day recovery semantics uniform across the three provider classes and survives a user emptying their Drive trash.
 
 ### 6.4 Provider-independent storage interface designs
 
 - **Verified fact** — restic defines a small uniform `backend.Backend` interface (Stat/Load/Save/Delete/List + atomic-replace capability flag) behind a registry of per-provider factories (s3, azure, gs, b2, swift, local, sftp, rest, rclone); capabilities like `HasAtomicReplace` and per-backend `Hasher` are declared via `Properties()` ([restic backend architecture analysis](https://zread.ai/restic/restic/16-cloud-storage-backends); [restic blog on rclone backend](https://restic.net/blog/2018-04-01/rclone-backend/) — Research finding for the interface shape).
-- **Verified fact** — rclone exposes **70+ backends** behind one config model and can even *serve* restic's REST protocol over any backend (`rclone serve restic --stdio`), proving that a minimal verb set (put/get/stat/list/delete + streaming) suffices to span S3, WebDAV, and consumer clouds like Drive/OneDrive ([rclone serve restic docs](https://rclone.org/commands/rclone_serve_restic/); [restic blog](https://restic.net/blog/2018-04-01/rclone-backend/)).
+- **Verified fact** — rclone exposes **70+ backends** behind one config model and can even _serve_ restic's REST protocol over any backend (`rclone serve restic --stdio`), proving that a minimal verb set (put/get/stat/list/delete + streaming) suffices to span S3, WebDAV, and consumer clouds like Drive/OneDrive ([rclone serve restic docs](https://rclone.org/commands/rclone_serve_restic/); [restic blog](https://restic.net/blog/2018-04-01/rclone-backend/)).
 - **Verified fact** — S3 is the de-facto interchange protocol: Supabase Storage and R2 both expose S3-compatible endpoints; WebDAV remains the interoperability layer for Nextcloud/ownCloud-style servers ([Supabase S3 compat](https://supabase.com/docs/guides/storage/s3/compatibility); [R2 S3](https://developers.cloudflare.com/r2/get-started/s3/); rest-server backends include WebDAV — Research finding).
-- **Recommendation:** USRS's provider interface should be *smaller* than S3: `beginUpload/resumeUpload` (TUS-or-session shaped), `put`, `get` (range-capable), `stat`, `list(prefix)`, `delete`, plus `verify(checksum)` and `signedUrl(ttl)` where supported. Declare per-provider capability flags (atomic replace? checksum header? trash? versioning?) exactly as restic does, and degrade gracefully.
+- **Recommendation:** USRS's provider interface should be _smaller_ than S3: `beginUpload/resumeUpload` (TUS-or-session shaped), `put`, `get` (range-capable), `stat`, `list(prefix)`, `delete`, plus `verify(checksum)` and `signedUrl(ttl)` where supported. Declare per-provider capability flags (atomic replace? checksum header? trash? versioning?) exactly as restic does, and degrade gracefully.
 
 ### 6.5 Client-side E2E encryption trade-offs for browser apps
 
-- **The key-recovery problem.** **Verified fact** — Proton documents it explicitly: SRP-based auth means the server never sees the password, so a password reset generates *new* keys and old data becomes inaccessible unless the user holds the old password, a **recovery phrase** (BIP39 words encrypting a backup copy of the account key), a **recovery file**, device-stored keychains (saved to *browser web storage* on trusted web sessions), or contact-assisted recovery ([Proton: data recovery with E2E encryption](https://proton.me/blog/data-recovery-end-to-end-encryption); [Proton recovery methods](https://proton.me/support/set-account-recovery-methods)).
-- **Verified fact** — Cryptomator vaults derive a KEK from the password via scrypt and AES-key-wrap the masterkeys in `masterkey.cryptomator`; a human-readable **recovery key** (the decrypted masterkey in word form) is the only recovery path — "We cannot reset the password of a vault for you in any way" ([Cryptomator password & recovery key docs](https://docs.cryptomator.org/desktop/password-and-recovery-key/)). Cryptomator Hub solves *sharing/multi-device* with device key pairs — **in browsers, private keys are non-extractable and stored in IndexedDB** — plus an Account Key for new-device recovery ([Cryptomator Hub docs](https://docs.cryptomator.org/security/hub/)).
+- **The key-recovery problem.** **Verified fact** — Proton documents it explicitly: SRP-based auth means the server never sees the password, so a password reset generates _new_ keys and old data becomes inaccessible unless the user holds the old password, a **recovery phrase** (BIP39 words encrypting a backup copy of the account key), a **recovery file**, device-stored keychains (saved to _browser web storage_ on trusted web sessions), or contact-assisted recovery ([Proton: data recovery with E2E encryption](https://proton.me/blog/data-recovery-end-to-end-encryption); [Proton recovery methods](https://proton.me/support/set-account-recovery-methods)).
+- **Verified fact** — Cryptomator vaults derive a KEK from the password via scrypt and AES-key-wrap the masterkeys in `masterkey.cryptomator`; a human-readable **recovery key** (the decrypted masterkey in word form) is the only recovery path — "We cannot reset the password of a vault for you in any way" ([Cryptomator password & recovery key docs](https://docs.cryptomator.org/desktop/password-and-recovery-key/)). Cryptomator Hub solves _sharing/multi-device_ with device key pairs — **in browsers, private keys are non-extractable and stored in IndexedDB** — plus an Account Key for new-device recovery ([Cryptomator Hub docs](https://docs.cryptomator.org/security/hub/)).
 - **Research finding** — full browser-based encryption/decryption of existing Cryptomator vaults is deliberately **not offered** ("No, not planned" — Cryptomator team, community thread Jun 2026), reflecting the trust problem of arbitrary browsers and the operational cost of client-side crypto in web apps ([Cryptomator community](https://community.cryptomator.org/t/online-encryption-decryption/17654)).
-- **Trade-offs (Inference):** E2EE in StudyDesk would (a) kill server-side image transforms (Supabase transforms can't process ciphertext), (b) make BYO Drive/OneDrive files opaque to the user's own Drive search/preview, (c) create permanent data-loss risk on lost keys unless a Proton-style multi-method recovery UX is built, and (d) complicate dedupe (content-addressing leaks equality; per-user random keys fix that at the cost of dedupe). For a *student planner*, integrity + provider-independence matter more than confidentiality-from-the-provider; a pragmatic middle ground is optional client-side encryption of *attachment* blobs (AES-GCM via WebCrypto, key wrapped by the account password with a recovery-phrase escrow) rather than E2EE-everything.
+- **Trade-offs (Inference):** E2EE in StudyDesk would (a) kill server-side image transforms (Supabase transforms can't process ciphertext), (b) make BYO Drive/OneDrive files opaque to the user's own Drive search/preview, (c) create permanent data-loss risk on lost keys unless a Proton-style multi-method recovery UX is built, and (d) complicate dedupe (content-addressing leaks equality; per-user random keys fix that at the cost of dedupe). For a _student planner_, integrity + provider-independence matter more than confidentiality-from-the-provider; a pragmatic middle ground is optional client-side encryption of _attachment_ blobs (AES-GCM via WebCrypto, key wrapped by the account password with a recovery-phrase escrow) rather than E2EE-everything.
 
 ### 6.6 Independent backup destination / 3-2-1 for SaaS data
 
 - **Research finding** — the 3-2-1 rule (3 copies, 2 media/domains, 1 off-site) is the standard framework; its cloud-era adaptation stresses **two administrative domains** and one copy outside the production platform ([AvePoint 2026 guide](https://www.avepoint.com/blog/backup/3-2-1-backup-rule); [Keepit](https://www.keepit.com/blog/3-2-1-backup-rule/); [Rewind's SaaS-specific framing](https://rewind.com/321-backup-rule/) — "one of which is not your SaaS provider").
 - **Research finding** — under the shared-responsibility model, SaaS providers do **not** back up customer data for recovery from user error/ransomware; recycle bins (30/93-day) are limited retention, not backup; Microsoft/Google docs and the vendor-independent literature agree the customer owns data protection ([TechTarget, Feb 2026](https://www.techtarget.com/news/SaaS-shared-responsibility-model-What-vendors-dont-cover/842307/); [OpenText](https://cybersecurity.opentext.com/blog/what-is-saas-backup/)).
-- **Verified fact** — Supabase's own backup story confirms the gap: Free plan has **no** database backups (Pro adds daily backups retained 7 days), and *storage* objects have no platform-level backup at all ([Supabase pricing](https://supabase.com/pricing) — Verified fact; storage-object gap — Inference from §1.7).
+- **Verified fact** — Supabase's own backup story confirms the gap: Free plan has **no** database backups (Pro adds daily backups retained 7 days), and _storage_ objects have no platform-level backup at all ([Supabase pricing](https://supabase.com/pricing) — Verified fact; storage-object gap — Inference from §1.7).
 - **Inference:** for StudyDesk, the "3 copies" collapse to: (1) live data in Supabase (DB + Storage), (2) the local-first copy in IndexedDB on each device, and (3) the USRS independent backup destination (ZIP archives to R2 or BYO Drive). The local-first architecture already provides copy #2, which most SaaS apps lack — the USRS backup destination exists to make copy #3 provider-independent, so a Supabase outage/account loss can't destroy recovery capability.
 
 ---
@@ -283,31 +283,31 @@ Candidate as alternative primary or independent backup destination.
 
 ### Assumptions (explicit)
 
-| Assumption | Value |
-| --- | --- |
-| Attachment volumes (live) | Light **200 MB**; Typical **1.5 GB**; Heavy **10 GB** |
-| Versioning overhead | ~2× live attachment volume (USRS historical versions), per USRS draft |
-| Structured-data backups | compressed ZIP of tasks/notes/metadata: Light 5 MB, Typical 15 MB, Heavy 50 MB per snapshot; **daily** snapshot, 30-day retention ⇒ ≈ 30 × size in backup storage (Light 150 MB, Typical 450 MB, Heavy 1.5 GB) |
-| Total stored | Light ≈ **0.55 GB** (0.4 GB w/ versions + 0.15 GB backups); Typical ≈ **3.5 GB**; Heavy ≈ **21.5 GB** |
-| Monthly egress | Light 0.5 GB; Typical 4 GB; Heavy 25 GB (downloads across 2–3 devices + occasional backup restore) |
-| Supabase paid tier floor | $25/mo (Pro, 1 Micro compute incl. credits); storage/egress overage negligible at these volumes |
-| BYO Drive/OneDrive | Files count against the student's own 15 GB (Google) / 5 GB (Microsoft) free quota; no StudyDesk-side cost |
-| "Free tier usable?" | Supabase free max file size **50 MB** — StudyDesk attachments must individually fit, else free tier is unusable for that user |
-| R2 signer | presigned-URL signing via a free-tier Cloudflare Worker or Supabase Edge Function — assumed $0 at StudyDesk scale (**unverified**: exact Worker free limits not checked this session) |
+| Assumption                | Value                                                                                                                                                                                                          |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Attachment volumes (live) | Light **200 MB**; Typical **1.5 GB**; Heavy **10 GB**                                                                                                                                                          |
+| Versioning overhead       | ~2× live attachment volume (USRS historical versions), per USRS draft                                                                                                                                          |
+| Structured-data backups   | compressed ZIP of tasks/notes/metadata: Light 5 MB, Typical 15 MB, Heavy 50 MB per snapshot; **daily** snapshot, 30-day retention ⇒ ≈ 30 × size in backup storage (Light 150 MB, Typical 450 MB, Heavy 1.5 GB) |
+| Total stored              | Light ≈ **0.55 GB** (0.4 GB w/ versions + 0.15 GB backups); Typical ≈ **3.5 GB**; Heavy ≈ **21.5 GB**                                                                                                          |
+| Monthly egress            | Light 0.5 GB; Typical 4 GB; Heavy 25 GB (downloads across 2–3 devices + occasional backup restore)                                                                                                             |
+| Supabase paid tier floor  | $25/mo (Pro, 1 Micro compute incl. credits); storage/egress overage negligible at these volumes                                                                                                                |
+| BYO Drive/OneDrive        | Files count against the student's own 15 GB (Google) / 5 GB (Microsoft) free quota; no StudyDesk-side cost                                                                                                     |
+| "Free tier usable?"       | Supabase free max file size **50 MB** — StudyDesk attachments must individually fit, else free tier is unusable for that user                                                                                  |
+| R2 signer                 | presigned-URL signing via a free-tier Cloudflare Worker or Supabase Edge Function — assumed $0 at StudyDesk scale (**unverified**: exact Worker free limits not checked this session)                          |
 
 ### Monthly cost table (USD, Nov 2026 list prices)
 
-| Scenario | (a) Supabase Free | (a) Supabase Pro | (b) Cloudflare R2 | Firebase (Blaze, new US bucket) | BYO Google Drive | BYO OneDrive |
-| --- | --- | --- | --- | --- | --- | --- |
-| **Light** (0.55 GB stored, 0.5 GB egress) | **$0** ✅ fits (≤1 GB; 50 MB file cap OK) | — (don't upgrade) | **$0** ✅ (within 10 GB free) | n/a — Spark can't use Storage; Blaze $0 but **card required** | **$0** (uses 0.55 GB of student's 15 GB) | **$0** (uses 0.55 GB of 5 GB) |
-| **Typical** (3.5 GB stored, 4 GB egress) | ❌ exceeds 1 GB storage; egress near 5 GB cap | **$25/mo** (everything included) | **$0** ✅ (within 10 GB free; ops ≪ 1M/10M) | **$0** (within 5 GB + 100 GB/mo download) but **card on file required** | **$0** if student's Gmail/Photos usage light (3.5 of 15 GB); else tight | ⚠️ 3.5 of 5 GB — works only with an almost-empty OneDrive |
-| **Heavy** (21.5 GB stored, 25 GB egress) | ❌ | **$25/mo** (21.5 GB ≪ 100 GB; egress ≪ 250 GB) | **≈ $0.17/mo** (10 GB free; 11.5 × $0.015 = $0.1725; ops free) — **egress $0** | **≈ $0.43/mo** (16.5 GB over 5 GB × $0.026; download within 100 GB free) | Student needs **Google One 100 GB — $1.99/mo** (student pays) | Student needs **Microsoft 365 Basic/Personal (100 GB–1 TB) — ≈ $1.99–$9.99/mo** (student pays) |
+| Scenario                                  | (a) Supabase Free                             | (a) Supabase Pro                               | (b) Cloudflare R2                                                              | Firebase (Blaze, new US bucket)                                          | BYO Google Drive                                                        | BYO OneDrive                                                                                   |
+| ----------------------------------------- | --------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| **Light** (0.55 GB stored, 0.5 GB egress) | **$0** ✅ fits (≤1 GB; 50 MB file cap OK)     | — (don't upgrade)                              | **$0** ✅ (within 10 GB free)                                                  | n/a — Spark can't use Storage; Blaze $0 but **card required**            | **$0** (uses 0.55 GB of student's 15 GB)                                | **$0** (uses 0.55 GB of 5 GB)                                                                  |
+| **Typical** (3.5 GB stored, 4 GB egress)  | ❌ exceeds 1 GB storage; egress near 5 GB cap | **$25/mo** (everything included)               | **$0** ✅ (within 10 GB free; ops ≪ 1M/10M)                                    | **$0** (within 5 GB + 100 GB/mo download) but **card on file required**  | **$0** if student's Gmail/Photos usage light (3.5 of 15 GB); else tight | ⚠️ 3.5 of 5 GB — works only with an almost-empty OneDrive                                      |
+| **Heavy** (21.5 GB stored, 25 GB egress)  | ❌                                            | **$25/mo** (21.5 GB ≪ 100 GB; egress ≪ 250 GB) | **≈ $0.17/mo** (10 GB free; 11.5 × $0.015 = $0.1725; ops free) — **egress $0** | **≈ $0.43/mo** (16.5 GB over 5 GB × $0.026; download within 100 GB free) | Student needs **Google One 100 GB — $1.99/mo** (student pays)           | Student needs **Microsoft 365 Basic/Personal (100 GB–1 TB) — ≈ $1.99–$9.99/mo** (student pays) |
 
 ### Reading the table
 
 - **Verified fact** inputs: Supabase quotas/overage rates ([pricing](https://supabase.com/pricing)), R2 rates & free tier ([R2 pricing](https://developers.cloudflare.com/r2/pricing/)), Firebase Spark restriction & quotas ([pricing](https://firebase.google.com/pricing)), Google 15 GB ([Google One](https://one.google.com/about/)), OneDrive 5 GB ([storage FAQs](https://support.microsoft.com/en-us/onedrive/microsoft-storage-faqs)).
-- **Inference:** the *binding* constraint on Supabase Free is not cost but the **1 GB storage quota and 50 MB per-file cap** — a "typical" student blows both within a semester if versions accumulate. R2's free tier (10 GB, no egress fees) comfortably hosts every scenario except heavy, and even heavy costs under $0.20/mo.
-- **Inference:** BYO providers shift cost to zero on StudyDesk's ledger but to the student's own quota — and both free quotas are *shared* with email/photos the student can't control, making "free" unreliable for the heavy scenario.
+- **Inference:** the _binding_ constraint on Supabase Free is not cost but the **1 GB storage quota and 50 MB per-file cap** — a "typical" student blows both within a semester if versions accumulate. R2's free tier (10 GB, no egress fees) comfortably hosts every scenario except heavy, and even heavy costs under $0.20/mo.
+- **Inference:** BYO providers shift cost to zero on StudyDesk's ledger but to the student's own quota — and both free quotas are _shared_ with email/photos the student can't control, making "free" unreliable for the heavy scenario.
 - **Research finding (unverified detail):** R2 requires a payment method to activate — friction for a free product; Supabase Free needs no card.
 
 ---
@@ -331,6 +331,7 @@ Everything in this section is **Recommendation** (proposed direction), grounded 
 All accessed 2026-11-17 unless otherwise noted.
 
 **Supabase (official)**
+
 - Pricing: https://supabase.com/pricing
 - Storage pricing: https://supabase.com/docs/guides/storage/pricing
 - Billing on Supabase: https://supabase.com/docs/guides/platform/billing-on-supabase
@@ -347,6 +348,7 @@ All accessed 2026-11-17 unless otherwise noted.
 - 500 GB uploads / cached-egress blog: https://supabase.com/blog/storage-500gb-uploads-cheaper-egress-pricing
 
 **Cloudflare R2 (official)**
+
 - Pricing: https://developers.cloudflare.com/r2/pricing/ (updated 2026-10-30)
 - Cloudflare pricing (R2 rows): https://www.cloudflare.com/pricing.md
 - R2 product page: https://www.cloudflare.com/products/r2/
@@ -357,11 +359,13 @@ All accessed 2026-11-17 unless otherwise noted.
 - R2 calculator: https://r2-calculator.cloudflare.com/
 
 **Firebase (official)**
+
 - Pricing: https://firebase.google.com/pricing
 - Cloud Storage web start (Blaze requirement): https://firebase.google.com/docs/storage/web/start
 - Corroboration: https://stitchdb.com/blog/firebase-pricing-explained (2026-11-04); https://www.budgetforge.dev/tools/firebase-pricing-2026 (corrected 2026-09-15)
 
 **Google Drive API (official)**
+
 - Upload file data (resumable): https://developers.google.com/workspace/drive/api/guides/manage-uploads
 - files.create reference: https://developers.google.com/drive/api/reference/rest/v3/files/create
 - appDataFolder: https://developers.google.com/workspace/drive/api/guides/appdata
@@ -376,6 +380,7 @@ All accessed 2026-11-17 unless otherwise noted.
 - Google One storage: https://one.google.com/about/ ; https://support.google.com/googleone/answer/9312312 ; https://support.google.com/drive/answer/6374270
 
 **Microsoft OneDrive / Graph (official)**
+
 - createUploadSession: https://learn.microsoft.com/en-us/graph/api/driveitem-createuploadsession?view=graph-rest-1.0
 - UploadSession resource: https://learn.microsoft.com/en-us/graph/api/resources/uploadsession?view=graph-rest-1.0
 - Large-file uploads via SDKs: https://learn.microsoft.com/en-us/graph/sdks/large-file-upload
@@ -390,6 +395,7 @@ All accessed 2026-11-17 unless otherwise noted.
 - Version-history corroboration: https://blog.keeply.work/en/post/onedrive-version-history/ (2026-05-15); Microsoft Q&A (personal 25 versions): https://learn.microsoft.com/en-us/answers/questions/5315624/
 
 **Cross-cutting**
+
 - MDN SubtleCrypto.digest: https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/digest
 - MDN non-cryptographic uses (file hashing): https://developer.mozilla.org/en-US/docs/Web/API/Web_Crypto_API/Non-cryptographic_uses_of_subtle_crypto
 - Browser checksum engineering: https://www.media-processing-workflows.com/upload-fundamentals-browser-apis/file-api-blob-objects/computing-file-checksums-in-the-browser-with-web-crypto/ (2026-07-26); https://transloadit.com/devtips/hash-files-in-the-browser-with-web-crypto/ ; https://dev.to/gathmo/checksums-in-browser-uploads-what-they-prove-and-what-they-do-not-4af (2026-07-17)

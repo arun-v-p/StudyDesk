@@ -140,16 +140,16 @@ npm run dev        # http://localhost:3000
 
 Requires Node.js 20.19+ or 22.12+.
 
-| Script              | Purpose                               |
-| ------------------- | ------------------------------------- |
-| `npm run dev`       | Dev server                            |
-| `npm run build`     | Typecheck, then build to `dist/`      |
-| `npm run preview`   | Serve the production build            |
-| `npm run typecheck` | `tsc --noEmit`                        |
-| `npm run lint`      | ESLint (`jsx-a11y`, `react-hooks`)    |
-| `npm run format`    | Prettier, with Tailwind class sorting |
-| `npm test`          | Unit + integration tests              |
-| `npm run ci`       | Lint, format check, typecheck, tests, and build |
+| Script              | Purpose                                         |
+| ------------------- | ----------------------------------------------- |
+| `npm run dev`       | Dev server                                      |
+| `npm run build`     | Typecheck, then build to `dist/`                |
+| `npm run preview`   | Serve the production build                      |
+| `npm run typecheck` | `tsc --noEmit`                                  |
+| `npm run lint`      | ESLint (`jsx-a11y`, `react-hooks`)              |
+| `npm run format`    | Prettier, with Tailwind class sorting           |
+| `npm test`          | Unit + integration tests                        |
+| `npm run ci`        | Lint, format check, typecheck, tests, and build |
 
 ## Architecture
 

@@ -12,16 +12,16 @@ what exists today.
 
 ## 1. Technology stack [V]
 
-| Layer | Implementation | Evidence |
-|---|---|---|
-| UI | React 18 + TypeScript + Vite 6 + Tailwind 4, React Router 7 | `package.json` |
-| PWA | Web manifest, generated app-shell service worker (`studydesk-shell-<buildId>`), precache + offline fallback page | `vite.config.ts` (`appShellServiceWorker`), `src/main.tsx` |
-| Structured data (local) | `localStorage` behind a fault-tolerant wrapper, per-account profile namespaces | `src/lib/safeStorage.ts` |
-| Attachments (local) | IndexedDB, one blob store keyed by `blobId`, per-profile database | `src/store/materials.ts` |
-| Auth | Supabase Auth — passwordless email OTP + Google OAuth (top-level redirect) | `src/lib/supabase.ts`, `src/pages/AuthLandingPage.tsx` |
-| Structured data (cloud) | Supabase Postgres table `public.study_records` with RLS; Realtime subscription | `supabase/migrations/202611030001_studydesk_sync.sql`, `src/features/sync/cloudSync.ts` |
-| Backup | Client-side ZIP archive (manifest + data + attachments) with SHA-256 integrity | `src/store/archive.ts` |
-| Hosting / CI | GitHub Pages via GitHub Actions (`lint → format → typecheck → test → build → CSP verify → secret scan → deploy`), actions SHA-pinned | `.github/workflows/deploy.yml` |
+| Layer                   | Implementation                                                                                                                       | Evidence                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| UI                      | React 18 + TypeScript + Vite 6 + Tailwind 4, React Router 7                                                                          | `package.json`                                                                          |
+| PWA                     | Web manifest, generated app-shell service worker (`studydesk-shell-<buildId>`), precache + offline fallback page                     | `vite.config.ts` (`appShellServiceWorker`), `src/main.tsx`                              |
+| Structured data (local) | `localStorage` behind a fault-tolerant wrapper, per-account profile namespaces                                                       | `src/lib/safeStorage.ts`                                                                |
+| Attachments (local)     | IndexedDB, one blob store keyed by `blobId`, per-profile database                                                                    | `src/store/materials.ts`                                                                |
+| Auth                    | Supabase Auth — passwordless email OTP + Google OAuth (top-level redirect)                                                           | `src/lib/supabase.ts`, `src/pages/AuthLandingPage.tsx`                                  |
+| Structured data (cloud) | Supabase Postgres table `public.study_records` with RLS; Realtime subscription                                                       | `supabase/migrations/202611030001_studydesk_sync.sql`, `src/features/sync/cloudSync.ts` |
+| Backup                  | Client-side ZIP archive (manifest + data + attachments) with SHA-256 integrity                                                       | `src/store/archive.ts`                                                                  |
+| Hosting / CI            | GitHub Pages via GitHub Actions (`lint → format → typecheck → test → build → CSP verify → secret scan → deploy`), actions SHA-pinned | `.github/workflows/deploy.yml`                                                          |
 
 ## 2. Local structured-data model [V]
 
@@ -32,7 +32,7 @@ what exists today.
 - Every write is a **versioned envelope** `{ v: 2, data: … }` (schema version 2),
   debounced 150 ms, with per-item validation and migration steps on read
   (`src/store/usePersistentState.ts` L20, L132, L155–174).
-- Reads validate and *drop* malformed items rather than white-screening; drops
+- Reads validate and _drop_ malformed items rather than white-screening; drops
   are reported (`usePersistentState.ts` L61–94). This replaced an unvalidated
   reader that crashed on 9 of 12 malformed payloads.
 - **Per-account profiles**: signed-in users get `studydesk.profile.<userId>.*`
@@ -61,7 +61,7 @@ context for USRS conflict handling (§6).
 - Per-file limit 50 MiB; archive import/export bounded at 512 MiB
   (`archive.ts` L243).
 - **Attachment bytes never leave the device** in the current release — there is
-  no cloud attachment transfer of any kind. Sync carries materials *metadata*
+  no cloud attachment transfer of any kind. Sync carries materials _metadata_
   only (`cloudSync.ts` scope `materials_metadata`).
 - PDFs preview via `<iframe src="blob:…">`; downloads and ICS export use object
   URLs (`MaterialsPage.tsx` L606–636).
@@ -74,7 +74,7 @@ Storage migration" (`../../supabase/README.md` L46–50).
 
 Mechanics verified in `src/features/sync/cloudSync.ts`:
 
-- **Granularity**: one cloud row per *collection document* — `study_records`
+- **Granularity**: one cloud row per _collection document_ — `study_records`
   rows are `(user_id, scope, item_id)` where `item_id` is the collection key
   and `payload` is the whole collection JSON (13 scopes incl. `timer`;
   `cloudSync.ts` L32–46). Row-level CRUD does not exist.
@@ -92,7 +92,7 @@ Mechanics verified in `src/features/sync/cloudSync.ts`:
   remote application is suppressed for keys the client just wrote (shadow +
   suppress set).
 - **Deletion**: tombstones (`deleted_at`), synced like records.
-- **Durability**: outbox survives reloads; a *corrupt* outbox payload is
+- **Durability**: outbox survives reloads; a _corrupt_ outbox payload is
   preserved to a `.recovery` key rather than discarded (`cloudSync.ts` L169–178).
 - **Initialization**: resumable upload/download modes with per-item progress;
   partial cloud content is explicitly not treated as a completed backup
@@ -102,8 +102,8 @@ Mechanics verified in `src/features/sync/cloudSync.ts`:
   L154–171).
 
 **Assessment:** durable and simple, but coarser than the brief's §10 bar:
-whole-collection LWW means two offline devices editing *different tasks in the
-same collection* still resolve by document timestamp, and conflicting edits
+whole-collection LWW means two offline devices editing _different tasks in the
+same collection_ still resolve by document timestamp, and conflicting edits
 have no version preservation. The brief explicitly forbids blanket LWW (§10)
 — a USRS-adjacent redesign area, though structured-data sync and file transfer
 are to be kept separate.
@@ -152,23 +152,23 @@ recovery functionality working).
 
 ## 7. What exists vs. what the brief proposes
 
-| Brief item (§) | Status today |
-|---|---|
-| Offline core features (§7.1) | **Implemented** [V] |
-| Versioned local persistence (§5) | **Implemented** (envelope v2 + migrations) [V] |
-| IndexedDB attachments (§5) | **Implemented**, local-only [V] |
-| Supabase auth + Google OAuth (§5) | **Implemented** [V] |
-| Owner-scoped cloud records (§5) | **Implemented** (RLS) [V] |
-| Sync outbox + reconciliation (§5) | **Implemented** [V] |
-| Structured-data cloud sync | **Implemented** (document-per-collection, LWW-at-document level) [V] |
-| Cloud **file** storage (§7.3) | **Not implemented** — brief-proposed |
-| Smart storage / pinning (§8.1) | **Not implemented** — brief-proposed |
-| Automatic cloud backups, versions, trash window (§8.1, §11) | **Not implemented** — brief-proposed |
-| BYO cloud (Drive/OneDrive) (§8.1) | **Not implemented** — brief-proposed |
-| Storage dashboard (§9.3) | Partial: local storage meter exists; no cloud/quota view [V] |
-| Merge strategies per data type (§10) | **Not implemented** (document-level LWW only) [V] |
-| Independent backup destination (§11) | **Not implemented** [V] |
-| Encrypted exports (§11) | **Not implemented** (ZIP has integrity, not encryption) [V] |
+| Brief item (§)                                              | Status today                                                         |
+| ----------------------------------------------------------- | -------------------------------------------------------------------- |
+| Offline core features (§7.1)                                | **Implemented** [V]                                                  |
+| Versioned local persistence (§5)                            | **Implemented** (envelope v2 + migrations) [V]                       |
+| IndexedDB attachments (§5)                                  | **Implemented**, local-only [V]                                      |
+| Supabase auth + Google OAuth (§5)                           | **Implemented** [V]                                                  |
+| Owner-scoped cloud records (§5)                             | **Implemented** (RLS) [V]                                            |
+| Sync outbox + reconciliation (§5)                           | **Implemented** [V]                                                  |
+| Structured-data cloud sync                                  | **Implemented** (document-per-collection, LWW-at-document level) [V] |
+| Cloud **file** storage (§7.3)                               | **Not implemented** — brief-proposed                                 |
+| Smart storage / pinning (§8.1)                              | **Not implemented** — brief-proposed                                 |
+| Automatic cloud backups, versions, trash window (§8.1, §11) | **Not implemented** — brief-proposed                                 |
+| BYO cloud (Drive/OneDrive) (§8.1)                           | **Not implemented** — brief-proposed                                 |
+| Storage dashboard (§9.3)                                    | Partial: local storage meter exists; no cloud/quota view [V]         |
+| Merge strategies per data type (§10)                        | **Not implemented** (document-level LWW only) [V]                    |
+| Independent backup destination (§11)                        | **Not implemented** [V]                                              |
+| Encrypted exports (§11)                                     | **Not implemented** (ZIP has integrity, not encryption) [V]          |
 
 ## 8. Infrastructure baseline
 

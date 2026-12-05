@@ -19,8 +19,8 @@ actually complain about**.
 - **Inference** — my reasoned conclusion from the facts above; labelled as such.
 - **Unverified** — could not be confirmed this session; said so explicitly.
 
-A recurring theme in the sources: vendor documentation describes the *intended*
-behaviour, while user reports describe the *failure* behaviour. Both matter for
+A recurring theme in the sources: vendor documentation describes the _intended_
+behaviour, while user reports describe the _failure_ behaviour. Both matter for
 USRS, because the brief (§9.3, §10) requires StudyDesk to be honest about
 failure states.
 
@@ -30,17 +30,17 @@ failure states.
 
 ### 1.1 Notion — cloud-first with a bolted-on offline cache
 
-| Aspect | Behaviour |
-|---|---|
-| Offline | **Verified fact** — offline mode exists only in the desktop/mobile apps, *not* the web app. You must explicitly download pages; sub-pages are **not** downloaded automatically. On paid plans, recently visited and favourited pages are auto-downloaded. Sharing, permission changes, embeds, forms, buttons and AI do not work offline ([Use Notion pages offline](https://www.notion.com/help/use-pages-offline)). |
-| Local storage model | Cache of server state, not a local source of truth. There is no user-visible local file. |
-| Sync | Server-authoritative. Notion states that offline text edits merge automatically on reconnect, while "non-text changes (like images) sometimes need a quick review" ([Working offline guide](https://www.notion.com/help/guides/working-offline-in-notion-everything-you-need-to-know)). Merge algorithm is undocumented — **unverified**. |
-| Attachments | Stored by Notion; uploaded files become blocks. Per-plan upload limits exist but were not verified this session — **unverified**. |
-| Trash / versions | **Verified fact** — deleted pages stay in Trash **30 days on every plan** (Enterprise can customise, 1 day–10 years); after permanent deletion there is a further 30-day internal retention. Page history is **7 days (Free) / 30 (Plus) / 90 (Business) / unlimited (Enterprise)** ([Delete & restore content](https://www.notion.com/help/duplicate-delete-and-restore-content), [Data retention settings](https://www.notion.com/help/guides/notions-data-retention-settings)). |
-| Complaints | **User feedback** — recurring "offline mode is not really offline" complaints in third-party guides; export/portability anxiety is a standing theme on r/Notion ("Import/Export is an absolute disaster", "Ready to switch, but scared to lock-in"). Databases reportedly loading only the first ~50 rows offline is stated by several third-party guides but **not confirmed in Notion's help centre** — treat as reported detail. |
+| Aspect              | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Offline             | **Verified fact** — offline mode exists only in the desktop/mobile apps, _not_ the web app. You must explicitly download pages; sub-pages are **not** downloaded automatically. On paid plans, recently visited and favourited pages are auto-downloaded. Sharing, permission changes, embeds, forms, buttons and AI do not work offline ([Use Notion pages offline](https://www.notion.com/help/use-pages-offline)).                                                              |
+| Local storage model | Cache of server state, not a local source of truth. There is no user-visible local file.                                                                                                                                                                                                                                                                                                                                                                                           |
+| Sync                | Server-authoritative. Notion states that offline text edits merge automatically on reconnect, while "non-text changes (like images) sometimes need a quick review" ([Working offline guide](https://www.notion.com/help/guides/working-offline-in-notion-everything-you-need-to-know)). Merge algorithm is undocumented — **unverified**.                                                                                                                                          |
+| Attachments         | Stored by Notion; uploaded files become blocks. Per-plan upload limits exist but were not verified this session — **unverified**.                                                                                                                                                                                                                                                                                                                                                  |
+| Trash / versions    | **Verified fact** — deleted pages stay in Trash **30 days on every plan** (Enterprise can customise, 1 day–10 years); after permanent deletion there is a further 30-day internal retention. Page history is **7 days (Free) / 30 (Plus) / 90 (Business) / unlimited (Enterprise)** ([Delete & restore content](https://www.notion.com/help/duplicate-delete-and-restore-content), [Data retention settings](https://www.notion.com/help/guides/notions-data-retention-settings)). |
+| Complaints          | **User feedback** — recurring "offline mode is not really offline" complaints in third-party guides; export/portability anxiety is a standing theme on r/Notion ("Import/Export is an absolute disaster", "Ready to switch, but scared to lock-in"). Databases reportedly loading only the first ~50 rows offline is stated by several third-party guides but **not confirmed in Notion's help centre** — treat as reported detail.                                                |
 
 **Inference:** Notion is the clearest example of the failure mode the brief
-warns about — a product that is *cloud-first with a cache*, so offline is a
+warns about — a product that is _cloud-first with a cache_, so offline is a
 degraded subset the user must pre-provision. StudyDesk's local-first model is
 the opposite; USRS must not import Notion's assumption that "not downloaded"
 is acceptable.
@@ -51,14 +51,14 @@ this device.
 
 ### 1.2 Todoist — offline-capable apps, but unsynced work can be discarded
 
-| Aspect | Behaviour |
-|---|---|
-| Offline | **Verified fact** — add/edit/complete works offline in the mobile and desktop apps; the **web app is not offline-capable**. Reminders/push depend on the server and do not fire offline ([Use Todoist while offline](https://www.todoist.com/help/todoist/features/use-todoist-while-offline-4rbaZw)). |
+| Aspect           | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Offline          | **Verified fact** — add/edit/complete works offline in the mobile and desktop apps; the **web app is not offline-capable**. Reminders/push depend on the server and do not fire offline ([Use Todoist while offline](https://www.todoist.com/help/todoist/features/use-todoist-while-offline-4rbaZw)).                                                                                                                                                                                 |
 | Critical warning | **Verified fact** — "Don't close Todoist, shut down your computer, log out, or clear local data before your offline changes have finished syncing, **because those changes are deleted**." The app shows a "Discard unsynced changes?" prompt ([same page](https://www.todoist.com/help/todoist/features/use-todoist-while-offline-4rbaZw); [connection troubleshooting](https://www.todoist.com/help/todoist/troubleshooting/troubleshoot-connection-issues-with-todoist-tolEv4hVS)). |
-| Backup | **Verified fact** — **daily automatic backups** are a Pro feature; users can restore a previous project state ([Get started with Todoist Pro](https://www.todoist.com/help/account-and-billing/plans/get-started-with-todoist-pro-K3fDksPPh)). |
-| Complaints | **User feedback** — partial task lists and error messages while offline (r/todoist thread "Is Todoist fully capable of working offline"). |
+| Backup           | **Verified fact** — **daily automatic backups** are a Pro feature; users can restore a previous project state ([Get started with Todoist Pro](https://www.todoist.com/help/account-and-billing/plans/get-started-with-todoist-pro-K3fDksPPh)).                                                                                                                                                                                                                                         |
+| Complaints       | **User feedback** — partial task lists and error messages while offline (r/todoist thread "Is Todoist fully capable of working offline").                                                                                                                                                                                                                                                                                                                                              |
 
-**Inference:** Todoist gates *backups* behind a paid tier while leaving the
+**Inference:** Todoist gates _backups_ behind a paid tier while leaving the
 data-loss risk in the free tier. That is exactly the trade-off StudyDesk should
 refuse: recovery must not be a paid feature.
 
@@ -101,42 +101,42 @@ cheap insurance).
   storage, so USRS is a genuine differentiator rather than a catch-up feature.
 
 **Inference:** MyStudyLife owns the "rotating timetable" niche and validates the
-academic-calendar model, but its *reliability* reputation is now its weak point.
+academic-calendar model, but its _reliability_ reputation is now its weak point.
 The lesson for StudyDesk is that a redesign which touches stored data is the
 highest-risk change a study app can ship — which is why USRS migrations must be
 additive and reversible (spec §11).
 
 ### 1.5 Anki — the best model for separating content from media
 
-| Aspect | Behaviour |
-|---|---|
-| Local model | **Verified fact** — a profile folder holds `collection.anki2` (cards, notes, scheduling) plus a `collection.media` folder (audio/images); the manual warns not to copy or move the collection while Anki is open or it can be corrupted ([Managing files](https://docs.ankiweb.net/manual/files)). |
-| Sync | Collection sync and **media sync are separate operations** against AnkiWeb. Conflicts produce an explicit "download from AnkiWeb or upload from this device" choice rather than a silent merge. |
-| Limits | **Verified fact** — AnkiWeb collection limit is **100 MB compressed / 250 MB uncompressed**, media is stored separately, individual media files are capped at **100 MB**, and the FAQ states there is currently **no limit on total media size** ([AnkiWeb file-size FAQ](https://docs.ankiweb.net/faqs/are-there-limits-on-file-sizes-on-ankiweb)). |
-| Backups | **Verified fact** — automatic backups are created every time Anki closes or syncs (30 kept by default); they include cards and scheduling but **not media**, live on the local device, and the docs explicitly say they "will not protect you if your device breaks or is stolen" — manual backups are recommended in addition ([Backups](https://docs.ankiweb.net/manual/backups), [restore FAQ](https://docs.ankiweb.net/faqs/restoring-an-automatic-backup-recovering-from-data-loss)). |
-| Complaints | **User feedback** — long-running forum threads from medical students hitting the 250 MB collection cap, splitting content across multiple AnkiWeb accounts, and asking to *pay* for more space ("Increased AnkiWeb syncing size?", "Pricing system for increased storage limit"). |
+| Aspect      | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Local model | **Verified fact** — a profile folder holds `collection.anki2` (cards, notes, scheduling) plus a `collection.media` folder (audio/images); the manual warns not to copy or move the collection while Anki is open or it can be corrupted ([Managing files](https://docs.ankiweb.net/manual/files)).                                                                                                                                                                                         |
+| Sync        | Collection sync and **media sync are separate operations** against AnkiWeb. Conflicts produce an explicit "download from AnkiWeb or upload from this device" choice rather than a silent merge.                                                                                                                                                                                                                                                                                            |
+| Limits      | **Verified fact** — AnkiWeb collection limit is **100 MB compressed / 250 MB uncompressed**, media is stored separately, individual media files are capped at **100 MB**, and the FAQ states there is currently **no limit on total media size** ([AnkiWeb file-size FAQ](https://docs.ankiweb.net/faqs/are-there-limits-on-file-sizes-on-ankiweb)).                                                                                                                                       |
+| Backups     | **Verified fact** — automatic backups are created every time Anki closes or syncs (30 kept by default); they include cards and scheduling but **not media**, live on the local device, and the docs explicitly say they "will not protect you if your device breaks or is stolen" — manual backups are recommended in addition ([Backups](https://docs.ankiweb.net/manual/backups), [restore FAQ](https://docs.ankiweb.net/faqs/restoring-an-automatic-backup-recovering-from-data-loss)). |
+| Complaints  | **User feedback** — long-running forum threads from medical students hitting the 250 MB collection cap, splitting content across multiple AnkiWeb accounts, and asking to _pay_ for more space ("Increased AnkiWeb syncing size?", "Pricing system for increased storage limit").                                                                                                                                                                                                          |
 
 **Inference:** Anki proves two things at once. (a) Separating small structured
 data from large media is the right architecture — it is what StudyDesk already
-does (localStorage metadata + IndexedDB blobs). (b) A hard cap on the *small*
+does (localStorage metadata + IndexedDB blobs). (b) A hard cap on the _small_
 part while media is unmetered produces exactly the wrong pressure: students hit
 a 250 MB wall made of card text, not of the PDFs that actually consume disk.
 StudyDesk must meter **bytes**, not record counts.
 
 ### 1.6 Obsidian — local-first done properly, with storage-priced history
 
-| Aspect | Behaviour |
-|---|---|
-| Local model | **Verified fact** — a vault is a folder of Markdown files on disk; the app is free, no account required, data "stored locally on your device, making it inaccessible to us" ([Pricing](https://obsidian.md/pricing)). |
-| Sync | Optional paid service, **end-to-end encrypted with AES-256** ([Obsidian Sync](https://obsidian.md/sync)). Free alternatives (iCloud/Dropbox/Git/Syncthing) are explicitly viable because the files are plain. |
+| Aspect           | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Local model      | **Verified fact** — a vault is a folder of Markdown files on disk; the app is free, no account required, data "stored locally on your device, making it inaccessible to us" ([Pricing](https://obsidian.md/pricing)).                                                                                                                                                                                                                                |
+| Sync             | Optional paid service, **end-to-end encrypted with AES-256** ([Obsidian Sync](https://obsidian.md/sync)). Free alternatives (iCloud/Dropbox/Git/Syncthing) are explicitly viable because the files are plain.                                                                                                                                                                                                                                        |
 | Pricing / limits | **Verified fact** — Sync Standard **$4/mo** (annual): 1 vault, **1 GB** total, **5 MB** max file, **1 month** version history. Sync Plus **$8/mo**: 10 vaults, **10 GB** (expandable to 100 GB), **200 MB** max file, **12 months** history. Students/faculty get **40% off** ([Sync pricing](https://obsidian.md/sync), [Plans and storage limits](https://obsidian.md/help/Plans+and+storage+limits), [pricing FAQ](https://obsidian.md/pricing)). |
-| History counting | **Verified fact** — version history **and attachments count toward the account storage limit**; attachments are retained in history for up to two weeks, so there is "no direct method to remove specific files from an existing remote vault quickly" ([Plans and storage limits](https://obsidian.md/help/Plans+and+storage+limits)). |
-| Recovery | **Verified fact** — the free core plugin **File recovery** snapshots full note contents, at most one every 5 minutes by default, kept **7 days**, and the docs state plainly it "is not a complete backup solution" ([File recovery](https://obsidian.md/help/plugins/file-recovery)). |
-| Complaints | **User feedback** — forum thread "Add/Change Obsidian Sync plans": large/frequently edited files fill storage with version history, "**This makes Sync stop syncing**", and upgrading to Plus makes it worse because history extends to a year ([forum.obsidian.md](https://forum.obsidian.md/t/add-change-obsidian-sync-plans/103944)). |
+| History counting | **Verified fact** — version history **and attachments count toward the account storage limit**; attachments are retained in history for up to two weeks, so there is "no direct method to remove specific files from an existing remote vault quickly" ([Plans and storage limits](https://obsidian.md/help/Plans+and+storage+limits)).                                                                                                              |
+| Recovery         | **Verified fact** — the free core plugin **File recovery** snapshots full note contents, at most one every 5 minutes by default, kept **7 days**, and the docs state plainly it "is not a complete backup solution" ([File recovery](https://obsidian.md/help/plugins/file-recovery)).                                                                                                                                                               |
+| Complaints       | **User feedback** — forum thread "Add/Change Obsidian Sync plans": large/frequently edited files fill storage with version history, "**This makes Sync stop syncing**", and upgrading to Plus makes it worse because history extends to a year ([forum.obsidian.md](https://forum.obsidian.md/t/add-change-obsidian-sync-plans/103944)).                                                                                                             |
 
 **Inference:** this is the single most relevant warning for USRS. Obsidian is a
-well-run local-first product, and its most-complained-about failure is *quota
-exhaustion caused by history the user did not ask for*, which then stops sync
+well-run local-first product, and its most-complained-about failure is _quota
+exhaustion caused by history the user did not ask for_, which then stops sync
 entirely. USRS must (a) count versions and trash against quota, (b) show that
 breakdown before the wall, and (c) **pause uploads without stopping the rest of
 the app** — the exact behaviour the spec already proposes in §8.
@@ -165,7 +165,7 @@ the app** — the exact behaviour the spec already proposes in §8.
   corruption or signing out: "Do not sign out of OneNote. This will clear the
   local cache and lose everything" (r/OneNote); "all my notes were gone"
   (Quora); Microsoft Q&A threads on sync conflicts and missing pages.
-- **Inference:** when the local store is a *cache*, clearing it is
+- **Inference:** when the local store is a _cache_, clearing it is
   data-destructive and users discover this too late. USRS's rule that clearing
   the local cache never touches remote objects (spec §0.2, §5) is the direct
   antidote.
@@ -182,7 +182,7 @@ the app** — the exact behaviour the spec already proposes in §8.
   sync and I've lost so much data" and "Goodnotes not able to sync with iCloud";
   the recurring fix is delete-and-reinstall, which users fear.
 - **Inference:** students accept a provider-backed sync only if the app can tell
-  them *what* is unsynced. "Sync spinner never resolves" is the complaint; "3
+  them _what_ is unsynced. "Sync spinner never resolves" is the complaint; "3
   items waiting to upload, retrying in 2 min" is the fix.
 
 ### 1.10 Evernote — the reference case for free-tier erosion
@@ -198,13 +198,13 @@ the app** — the exact behaviour the spec already proposes in §8.
   [TidBITS discussion](https://talk.tidbits.com/t/evernote-2026-price-tiers-floored-me/33792)).
 - **User feedback** — long-time users describe feeling "hooked" then repriced;
   export (ENEX, in batches) is the escape route people actually use.
-- **Inference:** the ethical pattern worth copying is *read-only, never
-  delete, always exportable* on lapse. The anti-pattern is a free tier so small
+- **Inference:** the ethical pattern worth copying is _read-only, never
+  delete, always exportable_ on lapse. The anti-pattern is a free tier so small
   it functions as a trial while the marketing says "free".
 
 ### 1.11 Zotero — the closest analogue to StudyDesk's actual file problem
 
-- **Verified fact** — metadata sync is **free and unlimited**; *file* sync is
+- **Verified fact** — metadata sync is **free and unlimited**; _file_ sync is
   metered: **300 MB free**, 2 GB $20/yr, 6 GB $60/yr, unlimited $120/yr
   ([Zotero Storage](https://www.zotero.org/storage), [Individual file storage](https://www.zotero.org/support/individual_storage)).
 - **Verified fact** — file sync can be pointed at a user-supplied **WebDAV**
@@ -238,7 +238,7 @@ the app** — the exact behaviour the spec already proposes in §8.
   ([UCLA DTS](https://dts.ucla.edu/products-services/collaboration-tools/google-workspace)).
 - **Inference** — a student's "free 15 GB Drive" is not a stable assumption:
   institutional accounts get cut, and personal accounts are shared with Gmail
-  and Photos. USRS should treat BYO Drive as a *convenience*, never as the
+  and Photos. USRS should treat BYO Drive as a _convenience_, never as the
   durability guarantee.
 - Google Classroom is an assignment-distribution layer over Drive; assignment
   files therefore draw on institutional pooled storage. This specific behaviour
@@ -256,7 +256,7 @@ multiple independent products, vendors and years.
 
 **P1 — Sync that stalls with no diagnosable cause.**
 GoodNotes ships troubleshooting docs for it; OneNote ships troubleshooting docs
-for it; Notion's offline mode is defined by what it *cannot* do; Logseq users
+for it; Notion's offline mode is defined by what it _cannot_ do; Logseq users
 cite sync as a reason to leave. The complaint is rarely "sync failed" — it is
 "**I cannot tell whether my work is safe**". Spec §7 (per-file status) and §6
 (verified-backup reporting) target this directly.
@@ -265,12 +265,12 @@ cite sync as a reason to leave. The complaint is rarely "sync failed" — it is
 Todoist's official warning that closing the app before sync "deletes" offline
 changes; OneNote users warned never to sign out because it clears the cache;
 GoodNotes users reinstalling to fix sync and fearing loss. Cause is always the
-same architectural choice: the device holds a *cache*, not a copy.
+same architectural choice: the device holds a _cache_, not a copy.
 
 **P3 — Hitting a storage cap mid-semester, at the worst possible time.**
 Anki's 250 MB collection cap (medical students splitting decks across
 accounts); Zotero's 300 MB file cap; Obsidian's 1 GB with history counted; the
-university Drive quota cuts of 2024–2026. The recurring emotion is *surprise*:
+university Drive quota cuts of 2024–2026. The recurring emotion is _surprise_:
 the limit was not visible until it blocked an upload.
 
 **P4 — "Offline" that is not offline.**
@@ -298,8 +298,8 @@ single hard dependency.
   **unverified**.
 - Logseq DB-mode transition anxiety. **User feedback**, ongoing beta.
 
-**Inference:** the isolated cases cluster around *migrations that touch stored
-data*. That is the risk USRS's additive-migration + rollback requirement exists
+**Inference:** the isolated cases cluster around _migrations that touch stored
+data_. That is the risk USRS's additive-migration + rollback requirement exists
 to contain.
 
 ---
@@ -310,73 +310,73 @@ Each pattern is something shipped products do, with the evidence for why it
 works and the concrete consequence for USRS.
 
 **3.1 Split structured data from bulk files.**
-*Evidence:* Anki syncs the collection and media separately, with separate
+_Evidence:_ Anki syncs the collection and media separately, with separate
 limits; Zotero syncs metadata free/unlimited and files against a quota
 (§1.5, §1.11); Obsidian syncs notes but caps file sizes and history.
-*Works for StudyDesk:* already the architecture (localStorage documents +
+_Works for StudyDesk:_ already the architecture (localStorage documents +
 IndexedDB blobs). USRS must keep two queues and two quotas — never one combined
 "sync everything" operation.
 
 **3.2 Content-addressed, immutable objects.**
-*Evidence:* Anki's media folder is addressed by filename hash; restic/rclone
+_Evidence:_ Anki's media folder is addressed by filename hash; restic/rclone
 content-addressed backends (see provider research §6.2); provider docs
 recommend checksums.
-*Works for StudyDesk:* storing objects under `…/<sha256>` makes retries
+_Works for StudyDesk:_ storing objects under `…/<sha256>` makes retries
 idempotent, dedupe free, and "restore old version" a pointer change.
 
 **3.3 A 30-day trash is the industry norm students already understand.**
-*Evidence:* Notion 30 days on every plan; Google Drive 30 days (auto-delete
+_Evidence:_ Notion 30 days on every plan; Google Drive 30 days (auto-delete
 since 2020); OneDrive recycle bin ~30 days (provider research §5.4).
-*Works for StudyDesk:* validates the brief's 30-day proposal (D7) — matching
+_Works for StudyDesk:_ validates the brief's 30-day proposal (D7) — matching
 the mental model of Drive/OneDrive costs nothing and needs no explanation.
 
 **3.4 Automatic local snapshots with bounded retention.**
-*Evidence:* Obsidian snapshots every ≥5 min, kept 7 days, free; Anki keeps 30
+_Evidence:_ Obsidian snapshots every ≥5 min, kept 7 days, free; Anki keeps 30
 automatic backups, created on close/sync.
-*Works for StudyDesk:* cheap first line of defence against accidental edits and
+_Works for StudyDesk:_ cheap first line of defence against accidental edits and
 corrupt writes, and it can reuse the existing envelope/archive code. Both
-vendors explicitly warn it is *not* a backup — same wording USRS should use.
+vendors explicitly warn it is _not_ a backup — same wording USRS should use.
 
 **3.5 Never silently discard unsynced work — say what is pending.**
-*Evidence:* Todoist warns before discarding unsynced changes; Anki forces an
+_Evidence:_ Todoist warns before discarding unsynced changes; Anki forces an
 explicit download-vs-upload choice on conflict.
-*Works for StudyDesk:* the existing outbox is already durable; USRS must extend
+_Works for StudyDesk:_ the existing outbox is already durable; USRS must extend
 the same courtesy to file queue entries and surface a count in the UI.
 
 **3.6 Count everything honestly — trash, versions, and caches.**
-*Evidence:* Drive counts trashed files against quota; Obsidian counts version
+_Evidence:_ Drive counts trashed files against quota; Obsidian counts version
 history and attachments, which is precisely what makes sync stop for heavy
 users.
-*Works for StudyDesk:* the quota UI must break down **live files / versions /
+_Works for StudyDesk:_ the quota UI must break down **live files / versions /
 trash / snapshots** before the wall, and pause cleanly at the wall.
 
 **3.7 Read-only on lapse, never delete, always exportable.**
-*Evidence:* Evernote's stated policy for over-limit free users (view, edit,
+_Evidence:_ Evernote's stated policy for over-limit free users (view, edit,
 export, share, delete — but no new notes).
-*Works for StudyDesk:* defines the ethical floor for a future paid tier, and is
+_Works for StudyDesk:_ defines the ethical floor for a future paid tier, and is
 already compatible with the preserved ZIP export.
 
 **3.8 Resumable, chunked uploads.**
-*Evidence:* Supabase TUS (6 MB chunks, 24 h session), Google Drive resumable
+_Evidence:_ Supabase TUS (6 MB chunks, 24 h session), Google Drive resumable
 sessions (256 KiB multiples, ~1 week), OneDrive upload sessions (320 KiB
 multiples, 5–10 MiB fragments) — provider research §1.2, §4.3, §5.1.
-*Works for StudyDesk:* a student on campus Wi-Fi uploading a 40 MB scan will
+_Works for StudyDesk:_ a student on campus Wi-Fi uploading a 40 MB scan will
 interrupt it. Resume is the difference between "it worked" and "it never
 finishes".
 
 **3.9 The escape hatch is what makes a limit acceptable.**
-*Evidence:* Zotero's 300 MB free tier is tolerated because WebDAV exists;
+_Evidence:_ Zotero's 300 MB free tier is tolerated because WebDAV exists;
 Obsidian's plain files can be synced by Dropbox/Git for free.
-*Works for StudyDesk:* BYO Drive/OneDrive is not a nice-to-have; it is the
+_Works for StudyDesk:_ BYO Drive/OneDrive is not a nice-to-have; it is the
 feature that makes the free allowance defensible.
 
 **3.10 Local-first is a gradient, not a binary.**
-*Evidence:* Ink & Switch's seven ideals (2019) — no spinners, work not trapped
+_Evidence:_ Ink & Switch's seven ideals (2019) — no spinners, work not trapped
 on one device, network optional, collaboration, longevity, privacy, ownership
 ([essay](https://www.inkandswitch.com/essay/local-first)); Kleppmann has since
 described the ideals as "a gradient rather than a strict checklist" (Local-First
 Conf 2024, per [Wikipedia](https://en.wikipedia.org/wiki/Local-first_software)).
-*Works for StudyDesk:* a centralized Supabase backend is acceptable *provided*
+_Works for StudyDesk:_ a centralized Supabase backend is acceptable _provided_
 local data is primary, the network is optional, and export is always possible —
 which is the position the spec already takes.
 
@@ -400,7 +400,7 @@ an approved decision.
    space without deleting" (clear cache, drop old versions). This is the
    precise fix for Obsidian's most-complained-about failure.
 4. **Let the student's own drive be the overflow, not the guarantee.** BYO
-   Drive/OneDrive as an *additional replica* with per-replica status, so an
+   Drive/OneDrive as an _additional replica_ with per-replica status, so an
    institutional quota cut (P6, §1.12) degrades gracefully.
 5. **Guarantee recovery is never paywalled.** Todoist puts backups behind Pro;
    StudyDesk should keep trash, versions and daily snapshots in the free tier —
@@ -423,6 +423,7 @@ an approved decision.
 All accessed 2026-11-18 unless noted.
 
 **Vendor documentation (verified facts)**
+
 - Notion — Use pages offline: https://www.notion.com/help/use-pages-offline
 - Notion — Working offline guide: https://www.notion.com/help/guides/working-offline-in-notion-everything-you-need-to-know
 - Notion — Delete & restore content: https://www.notion.com/help/duplicate-delete-and-restore-content
@@ -454,6 +455,7 @@ All accessed 2026-11-18 unless noted.
 - Ink & Switch — Local-first software: https://www.inkandswitch.com/essay/local-first ; paper: https://martin.kleppmann.com/papers/local-first.pdf
 
 **Institutional / secondary (research findings)**
+
 - Morgan State — Google Workspace storage changes: https://www.morgan.edu/information-technology/about/google-workspace-storage-changes
 - Miami University — Google storage quotas: https://miamioh.edu/it-services/initiatives-projects/google-storage/index.html
 - UCLA — Google Workspace service adjustments: https://dts.ucla.edu/products-services/collaboration-tools/google-workspace
@@ -465,6 +467,7 @@ All accessed 2026-11-18 unless noted.
 - Wikipedia — Local-first software (Kleppmann 2024 "gradient" remark): https://en.wikipedia.org/wiki/Local-first_software
 
 **User feedback (source type named in text)**
+
 - r/Notion — export/lock-in threads: https://www.reddit.com/r/Notion/comments/1tcacbh/ ; https://www.reddit.com/r/Notion/comments/kxthjd/ ; https://www.reddit.com/r/Notion/comments/1ndedvc/
 - r/todoist — offline capability: https://www.reddit.com/r/todoist/comments/1i0v2ie/
 - r/ticktick — offline task creation: https://www.reddit.com/r/ticktick/comments/y74tvm/
