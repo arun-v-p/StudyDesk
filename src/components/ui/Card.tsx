@@ -40,7 +40,7 @@ export function CardHeader({
   badge?: ReactNode;
 }) {
   return (
-    <div className="mb-3.5 flex items-center gap-2.5">
+    <div className="mb-4 flex items-center gap-3">
       <h2 className="section-title">{title}</h2>
       {badge}
       {action && <div className="ml-auto flex items-center gap-2">{action}</div>}

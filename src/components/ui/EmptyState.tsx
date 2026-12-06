@@ -23,7 +23,7 @@ export function EmptyState({
     <div className={`text-center ${compact ? 'py-8' : 'py-12'}`}>
       <div
         aria-hidden="true"
-        className={`bg-accent-soft text-accent mx-auto grid place-items-center rounded-2xl ${
+        className={`bg-accent-soft text-accent mx-auto grid place-items-center rounded-lg ${
           compact ? 'h-12 w-12' : 'h-16 w-16'
         }`}
       >

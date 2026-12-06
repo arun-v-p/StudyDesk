@@ -51,10 +51,43 @@ describe('App shell', () => {
     render(<App />);
     await h1(/^today$/i);
 
-    await user.click(screen.getByRole('link', { name: /^notes/i }));
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
+        name: /^library/i,
+      }),
+    );
     // The Notes route is lazy, so wait for the chunk.
     await h1(/^notes$/i);
     expect(window.location.pathname).toBe('/notes');
+  });
+
+  it('exposes five mobile spaces and keeps secondary destinations in the desktop rail', async () => {
+    render(<App />);
+    await h1(/^today$/i);
+
+    const mobileNav = within(screen.getByRole('navigation', { name: 'Primary navigation' }));
+    for (const [label, path] of [
+      ['Today', '/today'],
+      ['Plan', '/calendar'],
+      ['Study', '/timer'],
+      ['Library', '/notes'],
+      ['You', '/settings'],
+    ]) {
+      expect(mobileNav.getByRole('link', { name: label })).toHaveAttribute('href', path);
+    }
+
+    const desktopNav = within(screen.getByRole('navigation', { name: 'Main' }));
+    for (const label of [
+      'Deadlines',
+      'Timetable',
+      'Exam Timetable',
+      'Revision Plans',
+      'Study Materials',
+    ]) {
+      expect(
+        desktopNav.getByRole('link', { name: new RegExp(`^${label}`, 'i') }),
+      ).toBeInTheDocument();
+    }
   });
 
   it('links to both legal pages from the shared layout and explains important limits', async () => {
@@ -134,13 +167,19 @@ describe('App shell', () => {
     const user = userEvent.setup();
     render(<App />);
     await h1(/^today$/i);
-    await user.click(screen.getByRole('link', { name: /^deadlines/i }));
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
+        name: /^deadlines/i,
+      }),
+    );
     await h1(/^deadlines$/i);
     expect(screen.getByRole('link', { name: /^deadlines/i })).toHaveAttribute(
       'aria-current',
       'page',
     );
-    expect(screen.getByRole('link', { name: /^today$/i })).not.toHaveAttribute('aria-current');
+    for (const todayLink of screen.getAllByRole('link', { name: /^today$/i })) {
+      expect(todayLink).not.toHaveAttribute('aria-current');
+    }
   });
 
   it('shows completed tasks and lets the user reopen one', async () => {
@@ -212,7 +251,11 @@ describe('data seeding', () => {
     );
     expect(classes.length).toBeGreaterThan(0);
 
-    await user.click(screen.getByRole('link', { name: /^deadlines/i }));
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
+        name: /^deadlines/i,
+      }),
+    );
     await h1(/^deadlines$/i);
     // Every urgency group renders, which is impossible on an empty store.
     expect(await screen.findByRole('heading', { name: /^overdue/i })).toBeInTheDocument();
@@ -239,7 +282,11 @@ describe('timetable rendering', () => {
     render(<App />);
     await h1(/^today$/i);
 
-    await user.click(screen.getByRole('link', { name: /^timetable/i }));
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
+        name: /^timetable/i,
+      }),
+    );
     const grid = await screen.findByLabelText(
       /weekly class timetable/i,
       {},
@@ -263,7 +310,11 @@ describe('timetable rendering', () => {
       const user = userEvent.setup();
       render(<App />);
       await h1(/^today$/i);
-      await user.click(screen.getByRole('link', { name: /^notes/i }));
+      await user.click(
+        within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
+          name: /^library/i,
+        }),
+      );
       await h1(/^notes$/i);
 
       const title = 'Carnot cycle — key relations';
@@ -284,7 +335,11 @@ describe('timetable rendering', () => {
         const user = userEvent.setup();
         render(<App />);
         await h1(/^today$/i);
-        await user.click(screen.getByRole('link', { name: /^focus timer/i }));
+        await user.click(
+          within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
+            name: 'Study',
+          }),
+        );
         await h1(/^focus timer$/i);
 
         expect(screen.getByRole('status', { name: /notification status/i })).toHaveTextContent(
@@ -297,7 +352,11 @@ describe('timetable rendering', () => {
         const user = userEvent.setup();
         render(<App />);
         await h1(/^today$/i);
-        await user.click(screen.getByRole('link', { name: /^focus timer/i }));
+        await user.click(
+          within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
+            name: 'Study',
+          }),
+        );
         await h1(/^focus timer$/i);
 
         await user.click(screen.getByRole('button', { name: /^add task$/i }));
@@ -321,7 +380,11 @@ describe('timetable rendering', () => {
     render(<App />);
     await h1(/^today$/i);
 
-    await user.click(screen.getByRole('link', { name: /^timetable/i }));
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
+        name: /^timetable/i,
+      }),
+    );
     await screen.findByRole('heading', { level: 1, name: /^timetable$/i });
     await user.click(screen.getByRole('button', { name: /add class/i }));
 
@@ -346,9 +409,10 @@ describe('calendar rendering', () => {
 
     await user.click(
       within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
-        name: /^calendar/i,
+        name: /^plan/i,
       }),
     );
+    await h1(/^calendar$/i);
     const grid = await screen.findByRole('grid', { name: /\d{4}/ });
     const days = screen.getAllByRole('gridcell');
 

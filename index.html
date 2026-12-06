@@ -36,9 +36,9 @@
     <meta name="twitter:image" content="%VITE_SITE_URL%og-image.png" />
 
     <!-- Browser chrome colour, kept in sync with the active theme at runtime -->
-    <meta name="theme-color" content="#14141a" />
-    <meta name="theme-color" content="#14141a" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#f6f5fa" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#151714" />
+    <meta name="theme-color" content="#151714" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#FAFAF8" media="(prefers-color-scheme: light)" />
     <meta name="color-scheme" content="dark light" />
 
     <!-- PWA -->
@@ -92,6 +92,29 @@
       })();
     </script>
     <style>
+      :root {
+        --boot-bg: #151714;
+        --boot-fg: #ecefed;
+        --boot-muted: #b5bbb6;
+        --boot-accent: #829cff;
+        --boot-border: #303530;
+      }
+      :root[data-theme='light'] {
+        --boot-bg: #fafaf8;
+        --boot-fg: #171918;
+        --boot-muted: #6b706c;
+        --boot-accent: #3157d5;
+        --boot-border: #e8e9e6;
+      }
+      @media (prefers-color-scheme: light) {
+        :root:not([data-theme]) {
+          --boot-bg: #fafaf8;
+          --boot-fg: #171918;
+          --boot-muted: #6b706c;
+          --boot-accent: #3157d5;
+          --boot-border: #e8e9e6;
+        }
+      }
       html,
       body {
         margin: 0;
@@ -100,27 +123,31 @@
         height: 100%;
       }
       body {
-        background: #14141a;
-      }
-      :root[data-theme='light'] body {
-        background: #f6f5fa;
+        color: var(--boot-fg);
+        background: var(--boot-bg);
+        font-family:
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
       }
       #boot {
         position: fixed;
         inset: 0;
         display: grid;
         place-items: center;
-        color: #8b8999;
-        font-family: ui-sans-serif, system-ui, sans-serif;
-        font-size: 13px;
+        color: var(--boot-muted);
+        font-family: inherit;
+        font-size: 12px;
       }
       #boot .spin {
         width: 22px;
         height: 22px;
         margin: 0 auto 12px;
         border-radius: 50%;
-        border: 2px solid #2e2e3a;
-        border-top-color: #8b7cf8;
+        border: 2px solid var(--boot-border);
+        border-top-color: var(--boot-accent);
         animation: bootspin 0.8s linear infinite;
       }
       @keyframes bootspin {
@@ -151,15 +178,17 @@
           max-width: 34rem;
           margin: 0 auto;
           padding: 2rem;
-          color: #eceaf2;
+          color: var(--boot-fg);
           font-family: system-ui, sans-serif;
         "
       >
         <h1 style="font-size: 1.25rem">StudyDesk needs JavaScript</h1>
-        <p style="color: #a8a6b8; font-size: 0.9rem; line-height: 1.6">
+        <p style="color: var(--boot-muted); font-size: 0.9rem; line-height: 1.6">
           StudyDesk runs entirely in your browser and stores your data in local storage, so it
           cannot work without JavaScript. Enable it and reload, or read the source on
-          <a href="https://github.com/arun-v-p/StudyDesk" style="color: #8b7cf8">GitHub</a>.
+          <a href="https://github.com/arun-v-p/StudyDesk" style="color: var(--boot-accent)"
+            >GitHub</a
+          >.
         </p>
       </div>
     </noscript>

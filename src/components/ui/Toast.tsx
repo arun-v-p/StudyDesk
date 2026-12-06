@@ -114,7 +114,7 @@ export function ToastHost({ controller }: { controller: ToastController }) {
       {toasts.map((t) => (
         <div
           key={t.id}
-          className="toast-in border-border-strong bg-overlay text-fg shadow-pop pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-md border px-3.5 py-3 text-sm"
+          className="toast-in border-border-strong bg-overlay text-fg shadow-pop pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-md border px-4 py-3 text-sm"
         >
           <span
             className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${TONE_CLASS[t.tone]}`}

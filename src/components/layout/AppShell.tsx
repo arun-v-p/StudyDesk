@@ -122,7 +122,7 @@ export function AppShell() {
   }, [toast]);
 
   return (
-    <div className="bg-bg text-fg min-h-screen">
+    <div className="bg-bg text-fg min-h-screen overflow-x-clip">
       <Sidebar
         open={navOpen}
         onClose={closeNav}
@@ -131,9 +131,10 @@ export function AppShell() {
         storagePercent={storagePercent}
       />
 
-      <div className="lg:pl-60">
+      <div className="app-shell-content lg:pl-[220px]">
         <Topbar
           pathname={pathname}
+          navOpen={navOpen}
           onOpenNav={() => setNavOpen(true)}
           onOpenSearch={() => setSearchOpen(true)}
         />

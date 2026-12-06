@@ -1,7 +1,5 @@
 /* ============================================================================
-   StudyDesk — Design Token Layer
-   Drop-in replacement for the current 352 hardcoded hex literals.
-   Every ratio below was measured against WCAG 2.2 AA. See AUDIT.md §3.
+   StudyDesk — Precision Minimal design tokens.
 
    Usage with Tailwind v4:  this file already does `@import "tailwindcss"`,
    so import it from main.tsx in place of index.css:
@@ -9,12 +7,10 @@
    Then use semantic classes:  bg-surface  text-muted  border-border  text-accent
 
    ⚠ GOTCHA (verified by compiling this file): Tailwind v4 tree-shakes @theme
-   variables that are only consumed by generated utilities. `--shadow-pop` is
-   therefore NOT emitted to :root, and an inline
-   `style={{ boxShadow: 'var(--shadow-pop)' }}` silently resolves to nothing.
-   Always use the utility class (`shadow-pop`, `rounded-card`, …) rather than
-   referencing the variable inline. The `--sd-*` variables below ARE emitted,
-   because they are referenced by hand-written CSS in @layer base/components.
+   variables that are only consumed by generated utilities. Always use the
+   utility class (`shadow-pop`, `rounded-card`, …) rather than referencing a
+   Tailwind theme variable inline. The `--sd-*` variables below are used by
+   hand-written CSS in @layer base/components.
    ========================================================================== */
 
 @import 'tailwindcss';
@@ -26,6 +22,8 @@
      --shadow-raise   ->  shadow-raise
 --------------------------------------------------------------------------- */
 @theme {
+  --spacing: 0.25rem;
+
   /* Surface elevation ladder (4 levels — the current app has 6 near-identical greys
      and no shadows, which is why everything reads as flat) */
   --color-bg: var(--sd-bg);
@@ -66,16 +64,16 @@
 
   /* Radii */
   --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-card: 14px;
-  --radius-lg: 18px;
-  --radius-full: 999px;
+  --radius-md: 8px;
+  --radius-card: 12px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
 
-  /* Elevation — the app currently has none; this is what creates depth */
-  --shadow-raise: 0 1px 2px rgb(0 0 0 / 0.2), 0 1px 1px rgb(0 0 0 / 0.14);
-  --shadow-float: 0 4px 12px rgb(0 0 0 / 0.24), 0 2px 4px rgb(0 0 0 / 0.16);
-  --shadow-pop: 0 16px 48px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.24);
-  --shadow-inset: inset 0 1px 0 rgb(255 255 255 / 0.04);
+  /* Keep elevation restrained; borders do most of the separation work. */
+  --shadow-raise: 0 1px 2px rgb(23 25 24 / 0.04);
+  --shadow-float: 0 4px 12px rgb(23 25 24 / 0.08);
+  --shadow-pop: 0 12px 32px rgb(23 25 24 / 0.12);
+  --shadow-inset: 0 0 #0000;
 
   /* Motion — one shared spec instead of ad-hoc `transition-colors` everywhere */
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
@@ -86,15 +84,15 @@
 
   /* Type scale (replaces the ad-hoc text-[8px] / [9px] / [10px] literals,
      all of which are below legible minimums) */
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
-  --text-2xs: 0.6875rem; /* 11px — floor. Never go below this. */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  --text-2xs: 0.75rem;
   --text-xs: 0.75rem;
-  --text-sm: 0.8125rem;
-  --text-base: 0.9375rem;
-  --text-lg: 1.125rem;
-  --text-xl: 1.375rem;
-  --text-2xl: 1.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.75rem;
+  --text-2xl: 2rem;
   --text-3xl: 2.25rem;
 
   /* Touch target floor — WCAG 2.5.8 Target Size (Minimum) is 24px,
@@ -107,100 +105,98 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --sd-bg: #14141a;
-  --sd-surface: #1b1b22;
-  --sd-raised: #22222b;
-  --sd-overlay: #2a2a35;
-  --sd-sunken: #101015;
+  --sd-bg: #151714;
+  --sd-surface: #1b1e1a;
+  --sd-raised: #232722;
+  --sd-overlay: #282d28;
+  --sd-sunken: #121411;
 
-  --sd-border: #2e2e3a; /* 1.28:1 — decorative only */
-  --sd-border-strong: #3d3d4d;
-  --sd-border-input: #6a6a7e; /* 3.24:1 ✓ WCAG 1.4.11 */
+  --sd-border: #303530;
+  --sd-border-strong: #414741;
+  --sd-border-input: #777f78;
 
-  --sd-fg: #eceaf2; /* 14.36:1 ✓ */
-  --sd-muted: #a8a6b8; /*  7.18:1 ✓ */
-  --sd-subtle: #8b8999; /*  5.00:1 ✓ */
+  --sd-fg: #ecefed;
+  --sd-muted: #b5bbb6;
+  --sd-subtle: #9aa19b;
 
-  --sd-accent: #8b7cf8; /*  5.17:1 ✓ */
-  --sd-accent-hover: #9d90fa;
-  --sd-accent-fg: #14141a; /*  5.54:1 ✓ on accent */
-  --sd-accent-soft: #251f3d;
-  --sd-ring: #a99cff; /*  7.25:1 ✓ visible focus ring */
+  --sd-accent: #829cff;
+  --sd-accent-hover: #9bb0ff;
+  --sd-accent-fg: #10162d;
+  --sd-accent-soft: #252d49;
+  --sd-ring: #9bb0ff;
 
-  --sd-success: #5cc39a;
-  --sd-success-soft: #17302a;
-  --sd-warning: #e0b155;
-  --sd-warning-soft: #322817;
-  --sd-danger: #ef7371;
-  --sd-danger-soft: #351e22;
-  --sd-info: #6faddf;
-  --sd-info-soft: #1a2733;
+  --sd-success: #72b78b;
+  --sd-success-soft: #1e3024;
+  --sd-warning: #d0a85f;
+  --sd-warning-soft: #332b1b;
+  --sd-danger: #e27a7a;
+  --sd-danger-soft: #3a2424;
+  --sd-info: #7fa9d9;
+  --sd-info-soft: #202d3b;
 }
 
 /* ------------------------------------------------------------- light ---- */
 :root[data-theme='light'] {
   color-scheme: light;
 
-  --sd-bg: #f6f5fa;
+  --sd-bg: #fafaf8;
   --sd-surface: #ffffff;
   --sd-raised: #ffffff;
   --sd-overlay: #ffffff;
-  --sd-sunken: #eeeef4;
+  --sd-sunken: #f2f3f0;
 
-  --sd-border: #e3e1ed;
-  --sd-border-strong: #cfccdd;
-  --sd-border-input: #8a8a99; /* 3.40:1 ✓ */
+  --sd-border: #e8e9e6;
+  --sd-border-strong: #d7dad6;
+  --sd-border-input: #858b86;
 
-  --sd-fg: #191922; /* 17.45:1 ✓ */
-  --sd-muted: #58566a; /*  7.11:1 ✓ */
-  --sd-subtle: #6f6d80; /*  5.03:1 ✓ */
+  --sd-fg: #171918;
+  --sd-muted: #626763;
+  --sd-subtle: #6b706c;
 
-  --sd-accent: #5a49d8; /*  6.21:1 ✓ */
-  --sd-accent-hover: #4c3cc4;
-  --sd-accent-fg: #ffffff; /*  6.21:1 ✓ */
-  --sd-accent-soft: #ece9fc;
-  --sd-ring: #5a49d8; /*  6.21:1 ✓ */
+  --sd-accent: #3157d5;
+  --sd-accent-hover: #2849be;
+  --sd-accent-fg: #ffffff;
+  --sd-accent-soft: #edf1fd;
+  --sd-ring: #3157d5;
 
-  /* Deliberately darker than the dark-theme hues so small text on the
-     tinted chip still clears 4.5:1 (measured: 4.83 / 5.50 / 5.31 / 5.65) */
-  --sd-success: #14724e;
-  --sd-success-soft: #deebe6;
-  --sd-warning: #7a5406;
-  --sd-warning-soft: #ece7dc;
-  --sd-danger: #a83230;
-  --sd-danger-soft: #f3e2e2;
-  --sd-info: #245c8f;
-  --sd-info-soft: #e0e8ef;
+  --sd-success: #347a55;
+  --sd-success-soft: #edf6ef;
+  --sd-warning: #91651f;
+  --sd-warning-soft: #f8f1e5;
+  --sd-danger: #b24747;
+  --sd-danger-soft: #f8eeee;
+  --sd-info: #285e91;
+  --sd-info-soft: #eef3f8;
 }
 
 /* Honour the OS setting until the user explicitly chooses */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) {
     color-scheme: light;
-    --sd-bg: #f6f5fa;
+    --sd-bg: #fafaf8;
     --sd-surface: #ffffff;
     --sd-raised: #ffffff;
     --sd-overlay: #ffffff;
-    --sd-sunken: #eeeef4;
-    --sd-border: #e3e1ed;
-    --sd-border-strong: #cfccdd;
-    --sd-border-input: #8a8a99;
-    --sd-fg: #191922;
-    --sd-muted: #58566a;
-    --sd-subtle: #6f6d80;
-    --sd-accent: #5a49d8;
-    --sd-accent-hover: #4c3cc4;
+    --sd-sunken: #f2f3f0;
+    --sd-border: #e8e9e6;
+    --sd-border-strong: #d7dad6;
+    --sd-border-input: #858b86;
+    --sd-fg: #171918;
+    --sd-muted: #626763;
+    --sd-subtle: #6b706c;
+    --sd-accent: #3157d5;
+    --sd-accent-hover: #2849be;
     --sd-accent-fg: #ffffff;
-    --sd-accent-soft: #ece9fc;
-    --sd-ring: #5a49d8;
-    --sd-success: #14724e;
-    --sd-success-soft: #deebe6;
-    --sd-warning: #7a5406;
-    --sd-warning-soft: #ece7dc;
-    --sd-danger: #a83230;
-    --sd-danger-soft: #f3e2e2;
-    --sd-info: #245c8f;
-    --sd-info-soft: #e0e8ef;
+    --sd-accent-soft: #edf1fd;
+    --sd-ring: #3157d5;
+    --sd-success: #347a55;
+    --sd-success-soft: #edf6ef;
+    --sd-warning: #91651f;
+    --sd-warning-soft: #f8f1e5;
+    --sd-danger: #b24747;
+    --sd-danger-soft: #f8eeee;
+    --sd-info: #285e91;
+    --sd-info-soft: #eef3f8;
   }
 }
 
@@ -230,11 +226,7 @@
       color var(--dur-base) var(--ease-out-soft);
   }
 
-  /* === FIX: visible focus everywhere. =====================================
-     The app currently applies `focus:outline-none` to 19 inputs and replaces
-     the ring with a border shift of #333338 -> #4a4a55 (~1.2:1 delta).
-     Keyboard users cannot tell where they are. This is a WCAG 2.4.7 failure.
-     One global rule fixes all of them at once. */
+  /* Keep keyboard focus visible even when controls have custom pointer styles. */
   :focus-visible {
     outline: 2px solid var(--sd-ring);
     outline-offset: 2px;
@@ -279,14 +271,13 @@
 }
 
 @layer components {
-  /* One card style, used everywhere — replaces ~21 copies of
-     `bg-[#222226] border border-[#2a2a2e] rounded-xl p-5` */
+  /* One quiet card treatment shared across pages. */
   .card {
     background: var(--sd-surface);
     border: 1px solid var(--sd-border);
     border-radius: var(--radius-card);
-    box-shadow: var(--shadow-raise), var(--shadow-inset);
-    padding: 1.25rem;
+    box-shadow: none;
+    padding: 1.5rem;
   }
   .card--interactive {
     transition:
@@ -296,8 +287,6 @@
   }
   .card--interactive:hover {
     border-color: var(--sd-border-strong);
-    box-shadow: var(--shadow-float), var(--shadow-inset);
-    transform: translateY(-1px);
   }
 
   /* === FIX: one field primitive. ==========================================
@@ -363,6 +352,10 @@
       color var(--dur-fast),
       border-color var(--dur-fast);
   }
+  .icon-btn--sm {
+    width: 2rem;
+    height: 2rem;
+  }
   .icon-btn:hover {
     background: var(--sd-raised);
     color: var(--sd-fg);
@@ -378,7 +371,7 @@
     justify-content: center;
     gap: 0.5rem;
     min-height: var(--size-tap);
-    padding: 0.5rem 0.9rem;
+    padding: 0.5rem 0.75rem;
     border-radius: var(--radius-md);
     border: 1px solid transparent;
     font: inherit;
@@ -393,14 +386,16 @@
   .btn:active {
     transform: scale(0.98);
   }
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
   .btn--primary {
     background: var(--sd-accent);
     color: var(--sd-accent-fg);
-    box-shadow: var(--shadow-raise);
   }
   .btn--primary:hover {
     background: var(--sd-accent-hover);
-    box-shadow: var(--shadow-float);
   }
   .btn--ghost {
     background: transparent;
@@ -416,7 +411,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
-    padding: 0.15rem 0.5rem;
+    padding: 0.25rem 0.5rem;
     border-radius: var(--radius-full);
     font-size: var(--text-2xs);
     font-weight: 600;
@@ -441,11 +436,10 @@
   }
 
   .section-title {
-    font-size: var(--text-xs);
+    font-size: var(--text-lg);
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--sd-subtle);
+    letter-spacing: -0.02em;
+    color: var(--sd-fg);
   }
 
   /* === FIX: hover-only actions are invisible on touch. ====================
@@ -976,6 +970,60 @@
    ========================================================================== */
 @layer components {
   /* ---- sidebar nav ---- */
+  .app-shell-content {
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+  .mobile-space-nav {
+    position: fixed;
+    z-index: 40;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: stretch;
+    gap: 0.25rem;
+    padding: 0.375rem max(0.5rem, env(safe-area-inset-right))
+      max(0.375rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left));
+    border-top: 1px solid var(--sd-border);
+    background: var(--sd-surface);
+  }
+  .mobile-space-nav__link {
+    display: flex;
+    min-width: 0;
+    min-height: 48px;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
+    border-radius: var(--radius-md);
+    color: var(--sd-muted);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1.2;
+    text-decoration: none;
+    white-space: nowrap;
+    transition:
+      background-color var(--dur-fast) var(--ease-out-soft),
+      color var(--dur-fast) var(--ease-out-soft);
+  }
+  .mobile-space-nav__link:hover {
+    background: var(--sd-raised);
+    color: var(--sd-fg);
+  }
+  .mobile-space-nav__link--active {
+    background: var(--sd-accent-soft);
+    color: var(--sd-accent);
+  }
+  @media (min-width: 64rem) {
+    .app-shell-content {
+      padding-bottom: 0;
+    }
+    .mobile-space-nav {
+      display: none;
+    }
+  }
+
   .nav-group-label {
     padding: 0.75rem 0.625rem 0.375rem;
     font-size: var(--text-2xs);
@@ -999,6 +1047,11 @@
     transition:
       background-color var(--dur-fast) var(--ease-out-soft),
       color var(--dur-fast) var(--ease-out-soft);
+  }
+  .nav-link--secondary {
+    min-height: 36px;
+    padding: 0.375rem 0.625rem 0.375rem 2.25rem;
+    font-size: 0.8125rem;
   }
   .nav-link:hover {
     background: var(--sd-raised);
