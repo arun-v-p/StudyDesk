@@ -1,5 +1,14 @@
 # Security-Hardening Implementation Plan
 
+> **Status: COMPLETE ✅** — Shipped to production in commit `742f922` (PR #33,
+> merged 2026-11-17). All six changes verified: CI checks passed on the PR and on
+> `main` (run #70), and the live site at `https://arun-v-p.github.io/StudyDesk/`
+> serves the new CSP and SHA-pinned workflow. Production workflows manually
+> verified by the product owner. **No further security-related changes are
+> planned unless a new issue is identified.** Residual items are tracked in
+> `docs/credentials-inventory.md` §4 (G4 push-protection toggle, G5 dashboard
+> runbook) and are documentation/dashboard tasks, not code work.
+
 Prepared 2026-11-17 from the findings in `docs/credentials-inventory.md`.
 **No change in this plan touches production credentials, Supabase dashboard settings,
 Google Cloud configuration, or any secret value.** Everything is repository-local

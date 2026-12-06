@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { IcsTransfer } from '../src/features/ics/IcsTransfer';
@@ -64,9 +64,15 @@ describe('ICS transfer preview', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Import 1 event' }));
 
     expect(await screen.findByText('1 imported events; 1 weekly classes')).toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem(KEYS.calendarEvents)!)).toEqual({
-      v: 2,
-      data: [existing],
+    await waitFor(() => {
+      expect(JSON.parse(localStorage.getItem(KEYS.calendarEvents) ?? 'null')).toEqual({
+        v: 2,
+        data: [existing],
+      });
+      expect(JSON.parse(localStorage.getItem(KEYS.timetable) ?? 'null')).toEqual({
+        v: 2,
+        data: [expect.objectContaining({ subject: 'Physics' })],
+      });
     });
   });
 });

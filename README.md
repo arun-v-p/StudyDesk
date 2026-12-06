@@ -1,11 +1,10 @@
 <div align="center">
 
-<!-- Replace with a real screenshot — see "Assets to add" below. -->
 <img src="./public/og-image.png" alt="StudyDesk" width="640" />
 
 # StudyDesk
 
-**A local-first study planner. Secure sign-in via Google OAuth or passwordless email links; your tasks, deadlines, timetable, calendar, notes and focus sessions stay in your browser unless you enable optional Supabase cloud sync.**
+**A StudyDesk account is required to access the workspace. Local-first describes data handling, not anonymous access: planner records are stored in the browser, supported records and Study Materials metadata can optionally sync to Supabase, and attachment bytes remain local. Sign in with Google OAuth or a passwordless email link.**
 
 [![Live demo](https://img.shields.io/badge/Live_demo-arun--v--p.github.io-8b7cf8?style=flat-square)](https://arun-v-p.github.io/StudyDesk/)
 [Privacy Policy](https://arun-v-p.github.io/StudyDesk/privacy) · [Terms of Service](https://arun-v-p.github.io/StudyDesk/terms)
@@ -20,20 +19,21 @@
 
 ## Why StudyDesk
 
-StudyDesk keeps planner records and settings in the browser by default; supported cloud sync is
-optional and requires an account. Sign in with Google OAuth or a passwordless email link to open
-the workspace. The app shell remains available offline after it has been cached, while
-authentication still requires an active Supabase session. Study Materials attachment bytes remain
-local. The account menu shows the signed-in profile and offers local logout. Local data stays
-isolated by profile on shared browsers, and older guest data is never uploaded automatically.
+StudyDesk requires an authenticated account to open the workspace. “Local-first” describes where
+planner records and settings are stored, not anonymous access. Sign in with Google OAuth or a
+passwordless email link; cloud sync is optional. The app shell remains available offline after it
+has been cached, while access to the workspace still requires an active Supabase session. Study
+Materials attachment bytes remain local. The account menu shows the signed-in profile and offers
+local logout. Local data stays isolated by profile on shared browsers.
 
 ### Account profiles and optional cloud sync
 
-The original unscoped browser data remains the **guest profile**. Each signed-in Supabase user gets
-a separate LocalStorage and IndexedDB profile on that browser. Signing out or changing accounts
-switches profiles without moving or deleting data. Older guest records can be merged into a
-signed-in profile through the explicit confirmation in Settings; existing account records win ID
-conflicts, and the guest copy remains intact.
+Each signed-in Supabase user gets a separate localStorage and IndexedDB profile in that browser.
+Signing out or changing accounts switches profiles without moving or deleting data. Unscoped local
+records created by earlier versions, before sign-in was required, may remain in the browser and can
+be explicitly imported into a signed-in profile through Settings; existing account records win ID
+conflicts, and the original legacy copy remains intact. This legacy-data import does not provide
+anonymous or guest access.
 
 Cloud sync transfers supported planner records and Study Materials metadata, but not material
 attachment contents. Attachments remain in each browser's profile and can be moved through complete
@@ -129,13 +129,6 @@ and staged in a waiting worker. StudyDesk checks for an update at app startup; t
 previous StudyDesk shell cache. Offline support requires the app shell to have been opened online
 once; if it was not cached, the browser receives an explanatory offline page rather than a blank app.
 
-## Screenshots
-
-| Today                                  | Timetable                                      | Calendar                                     |
-| -------------------------------------- | ---------------------------------------------- | -------------------------------------------- |
-| ![Today dark](./docs/today-dark.png)   | ![Timetable dark](./docs/timetable-dark.png)   | ![Calendar dark](./docs/calendar-dark.png)   |
-| ![Today light](./docs/today-light.png) | ![Timetable light](./docs/timetable-light.png) | ![Calendar light](./docs/calendar-light.png) |
-
 ## Getting started
 
 ```bash
@@ -147,16 +140,16 @@ npm run dev        # http://localhost:3000
 
 Requires Node.js 20.19+ or 22.12+.
 
-| Script              | Purpose                               |
-| ------------------- | ------------------------------------- |
-| `npm run dev`       | Dev server                            |
-| `npm run build`     | Typecheck, then build to `dist/`      |
-| `npm run preview`   | Serve the production build            |
-| `npm run typecheck` | `tsc --noEmit`                        |
-| `npm run lint`      | ESLint (`jsx-a11y`, `react-hooks`)    |
-| `npm run format`    | Prettier, with Tailwind class sorting |
-| `npm test`          | Unit + integration tests              |
-| `npm run ci`        | Everything CI runs, in order          |
+| Script              | Purpose                                         |
+| ------------------- | ----------------------------------------------- |
+| `npm run dev`       | Dev server                                      |
+| `npm run build`     | Typecheck, then build to `dist/`                |
+| `npm run preview`   | Serve the production build                      |
+| `npm run typecheck` | `tsc --noEmit`                                  |
+| `npm run lint`      | ESLint (`jsx-a11y`, `react-hooks`)              |
+| `npm run format`    | Prettier, with Tailwind class sorting           |
+| `npm test`          | Unit + integration tests                        |
+| `npm run ci`        | Lint, format check, typecheck, tests, and build |
 
 ## Architecture
 
@@ -199,9 +192,11 @@ Three rules, each one a bug that existed before:
 
 ## Data
 
-Stored under `studydesk.*` keys inside a `{ v: 1, data: … }` envelope. Records failing validation
-are dropped individually and reported, rather than crashing the app. To change a shape: bump
-`SCHEMA_VERSION` and append a migration — existing users are carried over.
+The main planner collections use versioned `{ v, data }` envelopes; their current schema version
+is 2. Study Materials metadata has a separate v1 format, and attachment bytes live in IndexedDB.
+Malformed records are validated individually and reported rather than crashing the app. For the
+main collections, shape changes require a schema bump and migration; see
+[`usePersistentState.ts`](./src/store/usePersistentState.ts).
 
 **Export regularly.** Local storage is per-browser and per-origin; clearing site data or switching
 devices starts from empty. Settings → Export writes a complete portable ZIP archive containing
@@ -209,14 +204,14 @@ metadata and Study Materials files. Each archive entry has a SHA-256 digest and 
 the full archive before replacing anything. Older JSON metadata backups remain importable, but
 cannot restore attachment files.
 
-Upgrading from the previous build? `legacyMigration.ts` copies your existing `studydesk_*` records
-into the new format on first launch, idempotently and without deleting the originals. See
-[MIGRATION.md](./MIGRATION.md).
+Older flat `studydesk_*` records are copied into the namespaced format on first launch by
+[`legacyMigration.ts`](./src/store/legacyMigration.ts), idempotently and without deleting the
+originals.
 
 Study Materials also supports an explicit shareable link list. Its versioned schema, privacy
 boundaries, URL validation, and import behavior are documented in
-[docs/shareable-resource-list.md](./docs/shareable-resource-list.md). This transfer is local-file
-only and never includes attachment contents.
+[`shareable-resource-list.md`](./docs/features/shareable-resource-list.md). This transfer is
+local-file only and never includes attachment contents.
 
 ## Accessibility
 
@@ -257,10 +252,18 @@ imports, and routing. Representative coverage includes:
 - `seed.test.ts` — sample data stays valid and current
 - `app.test.tsx` — routing, policy links and content, `aria-current`, first-run empty state, and two invariants: **no unnamed icon button** and **no `focus:outline-none`**
 
-## Tech debt
+## Documentation
 
-Tracked openly rather than left to rot: see the audit that motivated this rewrite, and
-[MIGRATION.md §6](./MIGRATION.md#6-known-gaps) for what is still open.
+- [Current architecture baseline](./docs/architecture/architecture-baseline.md)
+- [Product Evolution index](./docs/product/overview.md)
+- [USRS architecture specification](./docs/architecture/usrs-specification.md) — approved in
+  principle; its first implementation milestone is not approved.
+- [Design system](./docs/design/design-system.md)
+- [Shareable resource-list contract](./docs/features/shareable-resource-list.md)
+- [Coding-agent guide](./docs/development/agent-implementation-guide.md)
+- [Credentials and configuration inventory](./docs/development/credentials-inventory.md)
+- [Product and provider research](./docs/research/)
+- [Supabase setup](./supabase/README.md)
 
 ## Contributing
 
@@ -274,16 +277,3 @@ Add a test with any behaviour change. `features/timetable/layout.ts` and `lib/st
 functions and the easiest places to start.
 
 ---
-
-### Assets to add
-
-Referenced above but not in the repo — capture these from the running app:
-
-| Path                              | What                                                                     |
-| --------------------------------- | ------------------------------------------------------------------------ |
-| `docs/today-{dark,light}.png`     | Today dashboard, both themes, 2x                                         |
-| `docs/timetable-{dark,light}.png` | Timetable with overlapping + half-hour classes                           |
-| `docs/calendar-{dark,light}.png`  | Month view with dots                                                     |
-| `public/og-image.png`             | Currently a generated stand-in; replace with a real screenshot composite |
-
-Seed a sample term (Settings → Load sample term) before capturing, so the screens look populated.
