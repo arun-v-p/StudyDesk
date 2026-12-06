@@ -23,15 +23,12 @@ export function IconButton({
   children,
   ...rest
 }: IconButtonProps) {
-  const dim = size === 'sm' ? 'h-8 w-8' : 'h-10 w-10';
-  const toneCls =
-    tone === 'danger'
-      ? 'text-subtle hover:bg-danger-soft hover:text-danger'
-      : 'text-subtle hover:bg-raised hover:text-fg';
+  const sizeClass = size === 'sm' ? 'icon-btn--sm' : '';
+  const toneClass = tone === 'danger' ? 'icon-btn--danger' : '';
   return (
     <button
       type="button"
-      className={`inline-grid shrink-0 place-items-center rounded-md border border-transparent transition-colors ${dim} ${toneCls} ${className}`}
+      className={`icon-btn ${sizeClass} ${toneClass} ${className}`.trim()}
       {...rest}
     >
       {children}

@@ -22,10 +22,12 @@ function ThemeIcon({ theme }: { theme: Settings['theme'] }) {
 
 export function Topbar({
   pathname,
+  navOpen,
   onOpenNav,
   onOpenSearch,
 }: {
   pathname: string;
+  navOpen: boolean;
   onOpenNav: () => void;
   onOpenSearch: () => void;
 }) {
@@ -40,7 +42,7 @@ export function Topbar({
     <header className="border-border bg-bg/80 sticky top-0 z-30 flex items-center gap-3.5 border-b px-4 py-3 backdrop-blur-md sm:px-7">
       <IconButton
         aria-label="Open navigation"
-        aria-expanded={false}
+        aria-expanded={navOpen}
         aria-controls="app-sidebar"
         onClick={onOpenNav}
         className="lg:hidden"

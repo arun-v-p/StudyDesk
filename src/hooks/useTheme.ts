@@ -63,7 +63,7 @@ export function useTheme(preference: Settings['theme'], onChange: (t: Settings['
     root.dataset.theme = resolved;
 
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]:not([media])');
-    const color = resolved === 'dark' ? '#14141a' : '#f6f5fa';
+    const color = resolved === 'dark' ? '#151714' : '#FAFAF8';
     if (meta) meta.content = color;
     else {
       const m = document.createElement('meta');
