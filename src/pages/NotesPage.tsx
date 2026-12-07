@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../store/AppStore';
-import { Add, Chip, Panel, Pill, STUDY_NAV, SectionNav, Segmented } from '../reference/Reference';
+import { Add, Chip, LIBRARY_NAV, Panel, Pill, SectionNav, Segmented } from '../reference/Reference';
 import type { Note } from '../types';
 
 const SAMPLE_RECENT = [
@@ -51,7 +51,7 @@ export function NotesPage() {
 
   return (
     <>
-      <SectionNav items={STUDY_NAV} active="/notes" />
+      <SectionNav items={LIBRARY_NAV} active="/notes" />
       <div className="wh">
         <div>
           <div className="eb">24 notes · 3 pinned</div>

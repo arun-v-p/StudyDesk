@@ -102,6 +102,12 @@
   height: 16px;
 }
 
+/* Unavailable shell controls stay visible but read as unavailable. */
+.ib:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .me-popover {
   position: absolute;
   z-index: 80;
