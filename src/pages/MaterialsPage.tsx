@@ -9,7 +9,7 @@ import {
   Panel,
   Pill,
   Progress,
-  STUDY_NAV,
+  LIBRARY_NAV,
   SectionNav,
   type Tone,
 } from '../reference/Reference';
@@ -109,7 +109,7 @@ export function MaterialsPage() {
 
   return (
     <>
-      <SectionNav items={STUDY_NAV} active="/materials" />
+      <SectionNav items={LIBRARY_NAV} active="/materials" />
       <div className="wh">
         <div>
           <div className="eb">18 items · 42 MB on this device</div>
