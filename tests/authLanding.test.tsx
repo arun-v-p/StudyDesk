@@ -54,7 +54,9 @@ describe('authentication landing and route protection', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: /welcome to studydesk/i }),
     ).toBeVisible();
-    expect(screen.queryByRole('heading', { level: 1, name: /^today$/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { level: 1, name: /stay on track today/i }),
+    ).not.toBeInTheDocument();
 
     await user.type(screen.getByRole('textbox', { name: /email address/i }), 'reader@example.test');
     await user.click(screen.getByRole('button', { name: /send sign-in link/i }));
@@ -68,7 +70,7 @@ describe('authentication landing and route protection', () => {
     act(() => {
       mocks.authCallback?.('SIGNED_IN', authenticatedSession);
     });
-    expect(await screen.findByRole('heading', { level: 1, name: /^notes$/i })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: /^notes$/i })).toBeVisible();
     expect(window.location.pathname).toBe('/notes');
     expect(window.location.search).toBe('?filter=course');
   });
@@ -85,7 +87,9 @@ describe('authentication landing and route protection', () => {
     await user.click(screen.getByRole('button', { name: /send sign-in link/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Email provider is unavailable');
-    expect(screen.queryByRole('heading', { level: 1, name: /^today$/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { level: 1, name: /stay on track today/i }),
+    ).not.toBeInTheDocument();
   });
 
   it('uses the existing Google OAuth provider and returns to the intended route', async () => {
@@ -105,13 +109,17 @@ describe('authentication landing and route protection', () => {
   it('returns to the landing page when the active Supabase session signs out', async () => {
     mocks.session = authenticatedSession;
     render(<App />);
-    expect(await screen.findByRole('heading', { level: 1, name: /^today$/i })).toBeVisible();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /stay on track today/i }),
+    ).toBeVisible();
 
     act(() => mocks.authCallback?.('SIGNED_OUT', null));
 
     expect(
       await screen.findByRole('heading', { level: 1, name: /welcome to studydesk/i }),
     ).toBeVisible();
-    expect(screen.queryByRole('heading', { level: 1, name: /^today$/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { level: 1, name: /stay on track today/i }),
+    ).not.toBeInTheDocument();
   });
 });

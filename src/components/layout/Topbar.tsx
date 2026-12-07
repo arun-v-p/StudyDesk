@@ -1,29 +1,19 @@
-import { Menu, Moon, Search, Sun, Monitor } from 'lucide-react';
-import { format } from 'date-fns';
-import { IconButton } from '../ui/IconButton';
-import { useNow } from '../../hooks/useNow';
+import { useEffect, useRef, useState } from 'react';
+import { NavLink } from 'react-router-dom';
+import { supabase } from '../../lib/supabase';
+import { useAccountProfile } from '../../features/sync/AccountProfile';
 import { useStore } from '../../store/AppStore';
-import { titleFor } from './nav';
-import { nextThemeLabel, nextThemePreference } from '../../hooks/useTheme';
-import type { Settings } from '../../types';
-import { AccountMenu } from '../../features/sync/AccountMenu';
+import { IB, Icon, SafeLink } from '../../reference/Reference';
+import { isSpaceActive, NAV_SPACES } from './nav';
 
-const MODE_WORD: Record<Settings['theme'], string> = {
-  dark: 'Dark theme',
-  light: 'Light theme',
-  system: 'System theme',
-};
-
-function ThemeIcon({ theme }: { theme: Settings['theme'] }) {
-  if (theme === 'dark') return <Moon className="size-4.25" aria-hidden="true" />;
-  if (theme === 'light') return <Sun className="size-4.25" aria-hidden="true" />;
-  return <Monitor className="size-4.25" aria-hidden="true" />;
+/** The reference shell has a single horizontal rail; each section renders its
+ *  own pill sub-navigation immediately below the header. */
+function profileName(email?: string): string {
+  return email?.split('@')[0] || 'Account';
 }
 
 export function Topbar({
   pathname,
-  navOpen,
-  onOpenNav,
   onOpenSearch,
 }: {
   pathname: string;
@@ -31,54 +21,128 @@ export function Topbar({
   onOpenNav: () => void;
   onOpenSearch: () => void;
 }) {
-  const now = useNow(60_000);
-  const { settings, updateSettings } = useStore();
-  // Derived rather than a static map, so the toggle never offers a step that
-  // would leave the appearance unchanged.
-  const themeTarget = nextThemePreference(settings.theme);
-  const themeLabel = `${MODE_WORD[settings.theme]} active. Switch to ${nextThemeLabel(settings.theme)} theme.`;
+  const { session } = useAccountProfile();
+  const { settings, toast } = useStore();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const menuRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !menuRef.current?.contains(event.target))
+        setMenuOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [menuOpen]);
+
+  const signOut = async (scope: 'local' | 'global') => {
+    setBusy(true);
+    try {
+      const { error } = (await supabase?.auth.signOut({ scope })) ?? { error: null };
+      if (error) throw error;
+      setMenuOpen(false);
+    } catch (error) {
+      toast({
+        message: error instanceof Error ? error.message : 'Could not sign out.',
+        tone: 'danger',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const displayName =
+    settings.displayName.trim() ||
+    (session?.user.user_metadata?.full_name as string | undefined) ||
+    profileName(session?.user.email);
 
   return (
-    <header className="border-border bg-bg/80 sticky top-0 z-30 flex items-center gap-3.5 border-b px-4 py-3 backdrop-blur-md sm:px-7">
-      <IconButton
-        aria-label="Open navigation"
-        aria-expanded={navOpen}
-        aria-controls="app-sidebar"
-        onClick={onOpenNav}
-        className="lg:hidden"
-      >
-        <Menu className="h-5 w-5" aria-hidden="true" />
-      </IconButton>
-
-      <div className="min-w-0">
-        <h1 className="text-fg truncate text-[17px] font-semibold tracking-tight">
-          {titleFor(pathname)}
-        </h1>
-        <p className="text-subtle mt-px truncate text-xs">{format(now, 'EEEE, d MMMM yyyy')}</p>
-      </div>
-
-      <div className="ml-auto flex items-center gap-2">
-        <button
-          type="button"
-          onClick={onOpenSearch}
-          className="search-trigger"
-          aria-label="Search StudyDesk"
+    <>
+      <header className="top">
+        <b className="logo" aria-hidden="true" />
+        <nav aria-label="Main">
+          {NAV_SPACES.map((space) => {
+            const active = isSpaceActive(space, pathname);
+            return (
+              <NavLink
+                key={space.path}
+                to={space.path}
+                end={space.end}
+                className={active ? 'on' : undefined}
+                aria-current={active ? 'page' : undefined}
+              >
+                {space.label}
+              </NavLink>
+            );
+          })}
+        </nav>
+        <IB label="Invite" onClick={() => onOpenSearch()}>
+          <Icon name="invite" />
+        </IB>
+        <IB
+          label="Notifications"
+          onClick={() => toast({ message: 'No new notifications.', tone: 'info' })}
         >
-          <Search className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="hidden sm:inline">Search…</span>
-          <kbd className="hidden sm:inline">⌘K</kbd>
-        </button>
+          <Icon name="bell" />
+        </IB>
+        <span className="me" ref={menuRef}>
+          <i aria-hidden="true" />
+          <button
+            type="button"
+            aria-label={`Account: ${displayName}`}
+            aria-expanded={menuOpen}
+            aria-controls="account-menu"
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {displayName}
+            <Icon name="chevron" />
+          </button>
+          {menuOpen && (
+            <section className="me-popover" id="account-menu" aria-label="Account menu">
+              <p>{session?.user.email ?? 'Signed in on this device'}</p>
+              <div style={{ display: 'grid', gap: 4, marginBottom: 8 }}>
+                <SafeLink to="/privacy" style={{ color: '#9b9aa0', fontSize: 12 }}>
+                  Privacy Policy
+                </SafeLink>
+                <SafeLink to="/terms" style={{ color: '#9b9aa0', fontSize: 12 }}>
+                  Terms of Service
+                </SafeLink>
+              </div>
+              <PillAction busy={busy} onClick={() => void signOut('local')} label="Log out" />
+              <PillAction
+                busy={busy}
+                onClick={() => void signOut('global')}
+                label="Log out of all devices"
+              />
+            </section>
+          )}
+        </span>
+      </header>
+    </>
+  );
+}
 
-        <IconButton
-          aria-label={themeLabel}
-          title={themeLabel}
-          onClick={() => updateSettings({ theme: themeTarget })}
-        >
-          <ThemeIcon theme={settings.theme} />
-        </IconButton>
-
-        <AccountMenu />
-      </div>
-    </header>
+function PillAction({
+  label,
+  onClick,
+  busy,
+}: {
+  label: string;
+  onClick: () => void;
+  busy: boolean;
+}) {
+  return (
+    <button type="button" className="pill d s" disabled={busy} onClick={onClick}>
+      {label}
+    </button>
   );
 }

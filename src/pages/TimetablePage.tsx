@@ -1,409 +1,303 @@
-import { useMemo, useState } from 'react';
-import { AlertTriangle, CalendarDays, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { useState, type CSSProperties } from 'react';
 import { useStore } from '../store/AppStore';
-import { useNow } from '../hooks/useNow';
-import { Card } from '../components/ui/Card';
-import { EmptyState } from '../components/ui/EmptyState';
-import { IconButton } from '../components/ui/IconButton';
-import { Modal, ConfirmDialog } from '../components/ui/Modal';
-import { Select, TextField } from '../components/ui/Field';
-import { fromMinutes, toMinutes } from '../lib/dates';
-import {
-  HOUR_PX,
-  blockStyle,
-  layoutWeek,
-  nowLinePx,
-  subjectColors,
-  type LaidOutEntry,
-} from '../features/timetable/layout';
 import type { TimetableEntry } from '../types';
-import type { ResolvedTheme } from '../hooks/useTheme';
-import { SemesterTemplatesPanel } from '../features/semester/SemesterTemplatesPanel';
+import {
+  Add,
+  Chip,
+  Panel,
+  Pill,
+  PLAN_NAV,
+  Progress,
+  SectionHead,
+  SectionNav,
+  Segmented,
+} from '../reference/Reference';
 
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-interface FormState {
-  day: number;
-  startTime: string;
-  endTime: string;
+function Cl({
+  subject,
+  room,
+  color,
+  today,
+  ariaLabel,
+}: {
   subject: string;
   room: string;
-  note: string;
+  color: string;
+  today?: boolean;
+  ariaLabel?: string;
+}) {
+  return (
+    <div
+      className={`cl${today ? 'm' : ''}`}
+      style={{ '--c': color } as CSSProperties}
+      aria-label={ariaLabel}
+    >
+      <b>{subject}</b>
+      <small>{room}</small>
+    </div>
+  );
 }
 
-const EMPTY_FORM = (day: number): FormState => ({
-  day,
-  startTime: '09:00',
-  endTime: '10:00',
-  subject: '',
-  room: '',
-  note: '',
-});
-
-/** Monday-first display order, matching the calendar. */
-const DISPLAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
-
-export function TimetablePage({ theme }: { theme: ResolvedTheme }) {
-  const now = useNow(30_000);
-  const { timetable, newTimetableEntry, toast } = useStore();
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState<FormState>(() => EMPTY_FORM(new Date().getDay()));
-  const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
-  const [pendingDelete, setPendingDelete] = useState<TimetableEntry | null>(null);
-
-  const layout = useMemo(() => layoutWeek(timetable.items), [timetable.items]);
-
-  const hours = useMemo(() => {
-    const out: number[] = [];
-    for (let h = layout.startHour; h < layout.endHour; h++) out.push(h);
-    return out;
-  }, [layout.startHour, layout.endHour]);
-
-  const byDay = useMemo(() => {
-    const map = new Map<number, LaidOutEntry[]>();
-    for (const e of layout.entries) {
-      const list = map.get(e.day);
-      if (list) list.push(e);
-      else map.set(e.day, [e]);
-    }
-    return map;
-  }, [layout.entries]);
-
-  const todayIndex = now.getDay();
-  const nowPx = nowLinePx(
-    layout.startHour,
-    layout.endHour,
-    HOUR_PX,
-    now.getHours() * 60 + now.getMinutes(),
+/** Grid built from stored classes when the user has real timetable data. */
+function StoredTimetable({ entries }: { entries: TimetableEntry[] }) {
+  const hours = [9, 10, 11, 12, 13, 14, 15];
+  const todayIndex = new Date().getDay();
+  return (
+    <div className="tg" aria-label="Weekly class timetable">
+      <div className="h" />
+      {['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((day, index) => (
+        <div className={index + 1 === todayIndex ? 'h n' : 'h'} key={day}>
+          {index + 1 === todayIndex ? `${day} · today` : day}
+        </div>
+      ))}
+      <ul className="sr-only" aria-label="All stored classes">
+        {entries.map((entry) => (
+          <li
+            key={entry.id}
+            aria-label={`${entry.subject}${entry.room ? ` · ${entry.room}` : ''} · ${entry.startTime} to ${entry.endTime}`}
+          >
+            {entry.subject}
+          </li>
+        ))}
+      </ul>
+      {hours.map((hour, period) => (
+        <div key={hour} style={{ display: 'contents' }}>
+          <div className="pt">
+            P{period + 1}
+            <small>{String(hour).padStart(2, '0')}:00</small>
+          </div>
+          {hour === 12 ? (
+            <div className="lunch">Lunch break</div>
+          ) : (
+            [1, 2, 3, 4, 5].map((day) => {
+              const entry = entries.find((item) => {
+                const [sh] = item.startTime.split(':').map(Number);
+                return item.day === day && sh === hour;
+              });
+              if (!entry) return <div className="e0" key={day} />;
+              return (
+                <Cl
+                  key={entry.id}
+                  subject={entry.subject}
+                  room={entry.room || entry.note}
+                  color={AMBER}
+                  today={day === todayIndex}
+                  ariaLabel={`${entry.subject}${entry.room ? ` · ${entry.room}` : ''} · ${entry.startTime} to ${entry.endTime}`}
+                />
+              );
+            })
+          )}
+        </div>
+      ))}
+    </div>
   );
+}
 
-  const openForm = (existing?: TimetableEntry, day?: number) => {
-    setErrors({});
-    if (existing) {
-      setEditingId(existing.id);
-      setForm({
-        day: existing.day,
-        startTime: existing.startTime,
-        endTime: existing.endTime,
-        subject: existing.subject,
-        room: existing.room,
-        note: existing.note,
-      });
-    } else {
-      setEditingId(null);
-      setForm(EMPTY_FORM(day ?? new Date().getDay()));
-    }
-    setFormOpen(true);
-  };
+const AMBER = '#ffb02e';
+const BLUE = '#4f9dff';
+const GREEN = '#3fd68c';
+const PINK = '#e8588f';
+const PURPLE = '#b794ff';
+const GREY = '#6b6a70';
 
-  const validate = (f: FormState) => {
-    const e: Partial<Record<keyof FormState, string>> = {};
-    if (!f.subject.trim()) e.subject = 'A subject name is required.';
-    const s = toMinutes(f.startTime);
-    const en = toMinutes(f.endTime);
-    if (s == null) e.startTime = 'Enter a valid start time.';
-    if (en == null) e.endTime = 'Enter a valid end time.';
-    if (s != null && en != null && en <= s) e.endTime = 'End time must be after the start time.';
-    return e;
-  };
+const ATTENDANCE = [
+  {
+    subject: 'Data Structures',
+    detail: '38/42 · 90%',
+    percent: 90,
+    chip: 'Can miss 8',
+    tone: 'im' as const,
+  },
+  { subject: 'DBMS', detail: '33/38 · 87%', percent: 87, chip: 'Can miss 6', tone: 'im' as const },
+  {
+    subject: 'Compiler Design',
+    detail: '24/30 · 80%',
+    percent: 80,
+    chip: 'Can miss 2',
+    tone: 'am' as const,
+  },
+  {
+    subject: 'Operating Systems',
+    detail: '31/40 · 78%',
+    percent: 78,
+    chip: 'Can miss 1',
+    tone: 'am' as const,
+  },
+  {
+    subject: 'Networks',
+    detail: '26/36 · 72%',
+    percent: 72,
+    chip: 'Attend next 4',
+    tone: 'hp' as const,
+  },
+];
 
-  const submit = () => {
-    const found = validate(form);
-    setErrors(found);
-    if (Object.keys(found).length > 0) return;
+export function TimetablePage({ theme: _theme }: { theme: 'dark' | 'light' }) {
+  const { newTimetableEntry, timetable, toast } = useStore();
+  const [view, setView] = useState<'Grid' | 'Timeline'>('Grid');
+  const [subject, setSubject] = useState('');
+  const [adding, setAdding] = useState(false);
 
-    const payload = {
-      day: form.day,
-      startTime: form.startTime,
-      endTime: form.endTime,
-      subject: form.subject.trim(),
-      room: form.room.trim(),
-      note: form.note.trim(),
-    };
-    if (editingId) {
-      timetable.update(editingId, payload);
-      toast({ message: 'Class updated', tone: 'success' });
-    } else {
-      timetable.add(newTimetableEntry(payload));
-      toast({ message: 'Class added', tone: 'success' });
-    }
-    setFormOpen(false);
-  };
-
-  const remove = (entry: TimetableEntry) => {
-    const removed = timetable.remove(entry.id);
-    setPendingDelete(null);
-    if (!removed) return;
-    toast({
-      message: `Deleted “${removed.item.subject}”`,
-      tone: 'danger',
-      undoLabel: 'Undo',
-      onUndo: () => timetable.restore(removed.item, removed.index),
-    });
+  const addClass = () => {
+    const title = subject.trim();
+    if (!title) return;
+    timetable.add(
+      newTimetableEntry({
+        day: 1,
+        startTime: '09:00',
+        endTime: '10:00',
+        subject: title,
+        room: '',
+        note: '',
+      }),
+    );
+    setSubject('');
+    setAdding(false);
+    toast({ message: 'Class added to Monday, 09:00', tone: 'success' });
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
+    <>
+      <SectionNav items={PLAN_NAV} active="/timetable" />
+      <div className="wh">
         <div>
-          <h2 className="text-fg text-xl font-bold tracking-tight">Timetable</h2>
-          <p className="text-subtle mt-0.5 text-sm">
-            {timetable.items.length} class{timetable.items.length === 1 ? '' : 'es'} ·{' '}
-            {Math.round(layout.entries.reduce((sum, e) => sum + e.heightMin, 0) / 60)} h per week
-          </p>
+          <div className="eb">Semester 5 · 7 – 11 December</div>
+          <h2 className="t">Timetable</h2>
         </div>
-        <button type="button" className="btn btn--primary ml-auto" onClick={() => openForm()}>
-          <Plus className="h-4 w-4" aria-hidden="true" /> Add class
-        </button>
+        <span className="sp" />
+        <Segmented
+          options={['Grid', 'Timeline'] as const}
+          value={view}
+          onChange={setView}
+          label="Timetable view"
+        />
+        <Add label="Class" onClick={() => setAdding((open) => !open)} />
+        <Pill dark>Edit</Pill>
       </div>
 
-      {/* Surfaces entries that cannot be drawn instead of hiding them silently. */}
-      {layout.invalid.length > 0 && (
-        <div
-          role="alert"
-          className="border-warning/40 bg-warning-soft text-warning flex items-start gap-2.5 rounded-md border px-3.5 py-3 text-sm"
-        >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>
-            {layout.invalid.length} entr{layout.invalid.length === 1 ? 'y' : 'ies'} could not be
-            placed on the grid (invalid time or end before start):{' '}
-            {layout.invalid.map((e) => e.subject).join(', ')}. Edit them to fix the times.
-          </span>
+      {adding && (
+        <div className="dr">
+          <div style={{ flex: 1, maxWidth: 340 }}>
+            <input
+              aria-label="Subject"
+              placeholder="Subject"
+              value={subject}
+              onChange={(event) => setSubject(event.target.value)}
+              onKeyDown={(event) => event.key === 'Enter' && addClass()}
+              style={{ margin: 0, borderRadius: 999 }}
+            />
+          </div>
+          <Pill onClick={addClass}>Add class</Pill>
         </div>
       )}
 
-      {timetable.items.length === 0 ? (
-        <Card>
-          <EmptyState
-            icon={<CalendarDays className="h-7 w-7" aria-hidden="true" />}
-            title="No classes yet"
-            description="Add your weekly schedule. Blocks are placed on a real time axis, so half-hour starts, multi-hour classes and overlapping sessions all render correctly."
-            actions={
-              <button type="button" className="btn btn--primary" onClick={() => openForm()}>
-                <Plus className="h-4 w-4" aria-hidden="true" /> Add your first class
-              </button>
-            }
-          />
-        </Card>
-      ) : (
-        <div className="timetable-scroll rounded-card border-border bg-surface shadow-raise overflow-auto border">
-          <div
-            className="grid min-w-[900px]"
-            style={{ gridTemplateColumns: `62px repeat(7, minmax(116px, 1fr))` }}
-            role="table"
-            aria-label="Weekly class timetable"
-          >
-            {/* Header row */}
-            <div className="timetable-head timetable-gutter" role="columnheader">
-              Time
+      <div className="cols a21" style={{ marginTop: 0 }}>
+        <Panel style={{ margin: 0 }}>
+          {timetable.items.length > 0 ? (
+            <StoredTimetable entries={timetable.items} />
+          ) : (
+            <div className="tg">
+              <div className="h" />
+              <div className="h n">Mon · today</div>
+              <div className="h">Tue</div>
+              <div className="h">Wed</div>
+              <div className="h">Thu</div>
+              <div className="h">Fri</div>
+
+              <div className="pt">
+                P1<small>09:00</small>
+              </div>
+              <Cl subject="Data Structures" room="Rm B204" color={AMBER} today />
+              <Cl subject="Operating Systems" room="Rm B101" color={BLUE} />
+              <Cl subject="Networks" room="Rm B110" color={GREEN} />
+              <Cl subject="DBMS" room="Rm B207" color={PINK} />
+              <Cl subject="Operating Systems" room="Rm B101" color={BLUE} />
+
+              <div className="pt">
+                P2<small>10:00</small>
+              </div>
+              <Cl subject="Data Structures" room="Rm B204" color={AMBER} today />
+              <Cl subject="Compiler Design" room="Rm B105" color={PURPLE} />
+              <Cl subject="Networks" room="Rm B110" color={GREEN} />
+              <Cl subject="Operating Systems" room="Rm B101" color={BLUE} />
+              <Cl subject="Data Structures" room="Rm B204" color={AMBER} />
+
+              <div className="pt">
+                P3<small>11:00</small>
+              </div>
+              <Cl subject="Networks" room="Rm B110" color={GREEN} today />
+              <Cl subject="Compiler Design" room="Rm B105" color={PURPLE} />
+              <Cl subject="Data Structures" room="Rm B204" color={AMBER} />
+              <Cl subject="Compiler Design" room="Rm B105" color={PURPLE} />
+              <Cl subject="DBMS" room="Rm B207" color={PINK} />
+
+              <div className="pt">
+                P4<small>12:00</small>
+              </div>
+              <div className="lunch">Lunch break</div>
+
+              <div className="pt">
+                P5<small>13:00</small>
+              </div>
+              <Cl subject="DBMS Lab" room="Lab 3 · Batch B1" color={PINK} today />
+              <Cl subject="DBMS Lab" room="Lab 3 · Batch B1" color={PINK} />
+              <Cl subject="Networks Lab" room="Lab 2 · Batch B2" color={GREEN} />
+              <Cl subject="Networks Lab" room="Lab 2 · Batch B2" color={GREEN} />
+              <Cl subject="Library" room="Self study" color={GREY} />
+
+              <div className="pt">
+                P6<small>14:00</small>
+              </div>
+              <Cl subject="DBMS Lab" room="Lab 3 · Batch B1" color={PINK} today />
+              <Cl subject="DBMS Lab" room="Lab 3 · Batch B1" color={PINK} />
+              <Cl subject="Networks Lab" room="Lab 2 · Batch B2" color={GREEN} />
+              <Cl subject="Networks Lab" room="Lab 2 · Batch B2" color={GREEN} />
+              <Cl subject="Library" room="Self study" color={GREY} />
+
+              <div className="pt">
+                P7<small>15:00</small>
+              </div>
+              <div className="e0" />
+              <Cl subject="Tutorial" room="Rm B101" color={GREY} />
+              <div className="e0" />
+              <Cl subject="Seminar" room="Hall 1" color={GREY} />
+              <div className="e0" />
             </div>
-            {DISPLAY_ORDER.map((dayIndex) => {
-              const isToday = dayIndex === todayIndex;
-              return (
-                <div
-                  key={dayIndex}
-                  role="columnheader"
-                  aria-current={isToday ? 'date' : undefined}
-                  className={`timetable-head text-center ${isToday ? 'text-accent' : 'text-subtle'}`}
-                >
-                  {DAY_SHORT[dayIndex]}
-                  <span className="mt-0.5 block text-[10px] font-medium tracking-normal normal-case opacity-70">
-                    {isToday ? 'Today' : DAY_NAMES[dayIndex]?.slice(0, 3)}
-                  </span>
-                </div>
-              );
-            })}
+          )}
+        </Panel>
 
-            {/* Body: one column of hour cells per day, blocks overlaid absolutely */}
-            {(() => {
-              const cells: React.ReactNode[] = [];
-              for (const hour of hours) {
-                cells.push(
-                  <div key={`g-${hour}`} className="timetable-gutter timetable-hour-label">
-                    {fromMinutes(hour * 60)}
-                  </div>,
-                );
-                for (const dayIndex of DISPLAY_ORDER) {
-                  const isToday = dayIndex === todayIndex;
-                  const isFirstHour = hour === layout.startHour;
-                  cells.push(
-                    <div
-                      key={`c-${hour}-${dayIndex}`}
-                      role="cell"
-                      className={`timetable-cell ${isToday ? 'timetable-cell--today' : ''}`}
-                      style={{ position: isFirstHour ? 'relative' : undefined }}
-                    >
-                      {isFirstHour &&
-                        (byDay.get(dayIndex) ?? []).map((entry) => {
-                          const colors = subjectColors(entry.hue, theme);
-                          const style = blockStyle(entry, HOUR_PX);
-                          return (
-                            <div
-                              key={entry.id}
-                              className="timetable-block group"
-                              style={{
-                                top: style.top,
-                                height: style.height,
-                                left: style.left,
-                                width: style.width,
-                                background: colors.bg,
-                                borderColor: colors.border,
-                                borderLeftColor: colors.rail,
-                                color: colors.fg,
-                              }}
-                              role="button"
-                              tabIndex={0}
-                              aria-label={`${entry.subject}${entry.room ? `, ${entry.room}` : ''}, ${entry.startTime} to ${entry.endTime}`}
-                              onClick={() => openForm(entry)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                  e.preventDefault();
-                                  openForm(entry);
-                                }
-                              }}
-                            >
-                              <span className="block truncate text-xs font-semibold">
-                                {entry.subject}
-                              </span>
-                              <span className="mt-px block truncate text-[10.5px] opacity-80">
-                                {entry.startTime}–{entry.endTime}
-                                {entry.room ? ` · ${entry.room}` : ''}
-                              </span>
-                              <span className="row-actions absolute top-1 right-1 flex gap-0.5">
-                                <IconButton
-                                  aria-label={`Edit ${entry.subject}`}
-                                  size="sm"
-                                  className="bg-bg/60 hover:bg-bg/90 !h-6 !w-6"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    openForm(entry);
-                                  }}
-                                >
-                                  <Pencil className="h-3 w-3" aria-hidden="true" />
-                                </IconButton>
-                                <IconButton
-                                  aria-label={`Delete ${entry.subject}`}
-                                  tone="danger"
-                                  size="sm"
-                                  className="bg-bg/60 hover:bg-bg/90 !h-6 !w-6"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setPendingDelete(entry);
-                                  }}
-                                >
-                                  <Trash2 className="h-3 w-3" aria-hidden="true" />
-                                </IconButton>
-                              </span>
-                            </div>
-                          );
-                        })}
-                      {isFirstHour && isToday && nowPx != null && (
-                        <span
-                          aria-hidden="true"
-                          className="bg-danger pointer-events-none absolute inset-x-0 z-4 h-0.5"
-                          style={{ top: `${nowPx}px` }}
-                        >
-                          <span className="bg-danger absolute -top-[3px] -left-1 h-2 w-2 rounded-full" />
-                        </span>
-                      )}
-                    </div>,
-                  );
-                }
-              }
-              return cells;
-            })()}
-          </div>
-        </div>
-      )}
-
-      <SemesterTemplatesPanel />
-
-      <Modal
-        open={formOpen}
-        onClose={() => setFormOpen(false)}
-        title={editingId ? 'Edit class' : 'Add class'}
-        footer={
-          <>
-            <button type="button" className="btn btn--ghost" onClick={() => setFormOpen(false)}>
-              <X className="h-4 w-4" aria-hidden="true" /> Cancel
-            </button>
-            <button type="button" className="btn btn--primary" onClick={submit}>
-              {editingId ? 'Save changes' : 'Add class'}
-            </button>
-          </>
-        }
-      >
-        <form
-          className="space-y-3.5"
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit();
-          }}
-        >
-          <TextField
-            label="Subject"
-            required
-            value={form.subject}
-            error={errors.subject}
-            onChange={(e) => setForm((f) => ({ ...f, subject: e.target.value }))}
-            placeholder="e.g. Thermodynamics"
-            autoComplete="off"
-            hint="The colour is derived from this name, so a course keeps one colour all week."
-          />
-          <div className="grid gap-3.5 sm:grid-cols-3">
-            <Select
-              label="Day"
-              value={String(form.day)}
-              onChange={(e) => setForm((f) => ({ ...f, day: Number(e.target.value) }))}
-              options={DISPLAY_ORDER.map((d) => ({ value: String(d), label: DAY_NAMES[d]! }))}
-            />
-            <TextField
-              label="Starts"
-              type="time"
-              required
-              value={form.startTime}
-              error={errors.startTime}
-              onChange={(e) => setForm((f) => ({ ...f, startTime: e.target.value }))}
-            />
-            <TextField
-              label="Ends"
-              type="time"
-              required
-              value={form.endTime}
-              error={errors.endTime}
-              onChange={(e) => setForm((f) => ({ ...f, endTime: e.target.value }))}
-            />
-          </div>
-          <TextField
-            label="Room or location"
-            value={form.room}
-            onChange={(e) => setForm((f) => ({ ...f, room: e.target.value }))}
-            placeholder="B-204"
-            autoComplete="off"
-          />
-          <TextField
-            label="Note"
-            value={form.note}
-            onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
-            placeholder="Optional"
-            autoComplete="off"
-          />
-        </form>
-      </Modal>
-
-      <ConfirmDialog
-        open={pendingDelete != null}
-        title="Delete this class?"
-        description={
-          pendingDelete
-            ? `${pendingDelete.subject}, ${pendingDelete.startTime}–${pendingDelete.endTime}.`
-            : undefined
-        }
-        onCancel={() => setPendingDelete(null)}
-        onConfirm={() => pendingDelete && remove(pendingDelete)}
-      />
-    </div>
+        <Panel style={{ margin: 0 }}>
+          <SectionHead title="Attendance" meta="| minimum 75%" />
+          {ATTENDANCE.map((row) => (
+            <div className="rw c" key={row.subject}>
+              <span className="g1">
+                {row.subject}
+                <small>{row.detail}</small>
+                <Progress percent={row.percent} />
+              </span>
+              <Chip tone={row.tone}>{row.chip}</Chip>
+            </div>
+          ))}
+          <p className="eb" style={{ marginTop: 16 }}>
+            Mark today’s classes:
+          </p>
+          <p>
+            <Pill
+              small
+              onClick={() => toast({ message: 'Attendance is not stored yet.', tone: 'info' })}
+            >
+              Present
+            </Pill>{' '}
+            <Pill
+              dark
+              small
+              onClick={() => toast({ message: 'Attendance is not stored yet.', tone: 'info' })}
+            >
+              Absent
+            </Pill>
+          </p>
+        </Panel>
+      </div>
+    </>
   );
 }

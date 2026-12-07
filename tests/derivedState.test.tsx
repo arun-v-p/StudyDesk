@@ -148,6 +148,8 @@ describe('derived data selectors', () => {
       </AccountProfileProvider>,
     );
 
+    await screen.findAllByText('Backup & restore');
+    fireEvent.click(screen.getByRole('button', { name: 'Preferences' }));
     await screen.findByText('Active Tasks');
     for (const label of [
       'Active Tasks',
@@ -179,7 +181,7 @@ describe('derived data selectors', () => {
       name: format(new Date(), 'd MMMM yyyy'),
     });
     expect(day.getAttribute('aria-label')).not.toContain(', 1 item');
-    expect(day.querySelector('.bg-danger, .bg-warning, .bg-info')).toBeNull();
+    expect(day.querySelector('.cp.hp')).toBeNull();
 
     fireEvent.click(day);
     expect(screen.getByRole('region', { name: 'Completed deadlines' })).toHaveTextContent(
@@ -316,6 +318,8 @@ describe('Settings count source data', () => {
       </AccountProfileProvider>,
     );
 
+    await screen.findAllByText('Backup & restore');
+    fireEvent.click(screen.getByRole('button', { name: 'Preferences' }));
     await screen.findByText('Active Tasks');
     const expected = {
       'Active Tasks': '1',
