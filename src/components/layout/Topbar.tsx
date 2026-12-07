@@ -14,7 +14,6 @@ function profileName(email?: string): string {
 
 export function Topbar({
   pathname,
-  onOpenSearch,
 }: {
   pathname: string;
   navOpen: boolean;
@@ -85,12 +84,17 @@ export function Topbar({
             );
           })}
         </nav>
-        <IB label="Invite" onClick={() => onOpenSearch()}>
+        <IB
+          label="Invite — community invitations are not available yet"
+          title="Community invitations are not available yet"
+          disabled
+        >
           <Icon name="invite" />
         </IB>
         <IB
-          label="Notifications"
-          onClick={() => toast({ message: 'No new notifications.', tone: 'info' })}
+          label="Notifications — notifications are not available yet"
+          title="Notifications are not available yet"
+          disabled
         >
           <Icon name="bell" />
         </IB>

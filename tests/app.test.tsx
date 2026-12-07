@@ -208,13 +208,17 @@ describe('App shell', () => {
     expect(screen.getByRole('checkbox', { name: 'Mark “Reopen me” as done' })).toBeInTheDocument();
   });
 
-  it('renders the reference first screen with real words and no bare sentence', async () => {
+  it('renders the reference first screen with truthful empty states', async () => {
     render(<App />);
     await heading(/stay on track today/i);
     expect(screen.getByText('Your daily plan')).toBeInTheDocument();
-    expect(screen.getByText('Keep it going!')).toBeInTheDocument();
+    expect(screen.getAllByText('Your Daily Goals').length).toBeGreaterThan(0);
+    expect(screen.getByText('Add a task to start your day.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Priority tasks' })).toBeInTheDocument();
+    expect(screen.getByText('No open tasks.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Upcoming deadlines' })).toBeInTheDocument();
+    expect(screen.getByText('Nothing due yet.')).toBeInTheDocument();
+    expect(screen.getByText(/No classes scheduled for/i)).toBeInTheDocument();
     expect(screen.queryByText(/no pending tasks\. add one above\./i)).not.toBeInTheDocument();
   });
 
@@ -230,6 +234,35 @@ describe('App shell', () => {
           !button.getAttribute('aria-label'),
       );
     expect(unnamed.map((button) => button.outerHTML.slice(0, 80))).toEqual([]);
+  });
+
+  it('does not wire unavailable Invite and Notifications controls to fake actions', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await heading(/stay on track today/i);
+
+    const invite = screen.getByRole('button', {
+      name: /Invite — community invitations are not available yet/i,
+    });
+    const notifications = screen.getByRole('button', {
+      name: /Notifications — notifications are not available yet/i,
+    });
+    expect(invite).toBeDisabled();
+    expect(notifications).toBeDisabled();
+
+    await user.click(invite);
+    await user.click(notifications);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByText('No new notifications.')).not.toBeInTheDocument();
+  });
+
+  it('keeps search available through the keyboard while shell controls stay unavailable', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await heading(/stay on track today/i);
+
+    await user.keyboard('{Control>}k{/Control}');
+    expect(await screen.findByRole('dialog', { name: /search/i })).toBeInTheDocument();
   });
 
   it('never suppresses the focus ring with focus:outline-none', async () => {

@@ -226,6 +226,9 @@ export const PLAN_NAV = [
 export const STUDY_NAV = [
   { path: '/timer', label: 'Timer' },
   { path: '/revision', label: 'Revision' },
+] as const;
+
+export const LIBRARY_NAV = [
   { path: '/notes', label: 'Notes' },
   { path: '/materials', label: 'Materials' },
 ] as const;

@@ -2,7 +2,7 @@ import { useMemo, useState, type CSSProperties } from 'react';
 import { format } from 'date-fns';
 import { useStore } from '../store/AppStore';
 import { useNow } from '../hooks/useNow';
-import { dayKey } from '../lib/dates';
+import { dayKey, isValidDayKey } from '../lib/dates';
 import { deadlineStatus, sortDeadlines } from '../lib/status';
 import { selectActiveDeadlines } from '../store/selectors';
 import { entriesForDay } from '../features/timetable/layout';
@@ -16,72 +16,20 @@ import {
   Pill,
   SafeLink as Link,
   SectionHead,
-  type Tone,
 } from '../reference/Reference';
 import type { ResolvedTheme } from '../hooks/useTheme';
 
-type ScheduleItem = {
-  left: string;
-  top: string;
-  title: string;
-  chip: string;
-  tone: Tone;
-  icon: 'book' | 'file' | 'clock';
-};
-
-const SAMPLE_SCHEDULE: ScheduleItem[] = [
-  { left: '8.333%', top: '0px', title: 'Data Structures', chip: 'Class', tone: 'lo', icon: 'book' },
-  { left: '25%', top: '52px', title: 'Computer Networks', chip: 'Class', tone: 'lo', icon: 'book' },
-  {
-    left: '41.666%',
-    top: '104px',
-    title: 'Submit OS assignment',
-    chip: 'High priority',
-    tone: 'hp',
-    icon: 'file',
-  },
-  { left: '50%', top: '0px', title: 'DBMS Lab', chip: 'Class', tone: 'lo', icon: 'book' },
-  {
-    left: '75%',
-    top: '52px',
-    title: 'Revision · OS scheduling',
-    chip: 'Important',
-    tone: 'im',
-    icon: 'clock',
-  },
-];
-
-const SAMPLE_TASKS = [
-  {
-    title: 'Python lab record',
-    sub: 'Python · carried over from Saturday',
-    tone: 'hp' as Tone,
-    chip: 'High priority',
-  },
-  { title: 'OS assignment 3', sub: 'Operating Systems', tone: 'hp' as Tone, chip: 'High priority' },
-  { title: 'DBMS record writing', sub: 'DBMS', tone: 'im' as Tone, chip: 'Important' },
-  {
-    title: 'Read CN chapter 4',
-    sub: 'Computer Networks',
-    tone: 'lo' as Tone,
-    chip: 'Low Priority',
-    done: true,
-  },
-];
-
-const SAMPLE_DEADLINES = [
-  { title: 'CN lab report', sub: 'Computer Networks', tone: 'hp' as Tone, chip: 'Tomorrow' },
-  { title: 'DS mini project', sub: 'Data Structures', tone: 'am' as Tone, chip: 'In 4 days' },
-  { title: 'DBMS record', sub: 'DBMS', tone: 'lo' as Tone, chip: 'In 10 days' },
-];
-
+/**
+ * The shell only renders this page after the account profile is ready, and
+ * collections are read synchronously from validated local storage. An empty
+ * array therefore means "no records", not "still loading".
+ */
 export function TodayPage({ theme: _theme }: { theme: ResolvedTheme }) {
   const now = useNow(60_000);
   const { tasks, deadlines, timetable, newTask, toast } = useStore();
   const [dayOffset, setDayOffset] = useState(0);
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState('');
-  const [sampleChecked, setSampleChecked] = useState<Record<number, boolean>>({ 3: true });
 
   const today = useMemo(() => {
     const date = new Date(now);
@@ -139,8 +87,23 @@ export function TodayPage({ theme: _theme }: { theme: ResolvedTheme }) {
             <Icon name="check" />
           </span>
           <div>
-            <b>Keep it going!</b>
-            <span>You’ve done all previous tasks!</span>
+            {total > 0 && completedToday === total ? (
+              <>
+                <b>All done for today</b>
+                <span>
+                  {completedToday} task{completedToday === 1 ? '' : 's'} completed today
+                </span>
+              </>
+            ) : (
+              <>
+                <b>Your Daily Goals</b>
+                <span>
+                  {total === 0
+                    ? 'Add a task to start your day.'
+                    : `${completedToday} of ${total} tasks completed`}
+                </span>
+              </>
+            )}
           </div>
         </div>
         <span className="sp" />
@@ -193,7 +156,7 @@ export function TodayPage({ theme: _theme }: { theme: ResolvedTheme }) {
       <Panel style={{ marginTop: 0 }}>
         <SectionHead
           title="Today’s Schedule"
-          meta={`| ${classes.length || SAMPLE_SCHEDULE.length} items`}
+          meta={`| ${classes.length} items`}
           action={
             <Link to="/calendar" style={{ marginLeft: 'auto', color: '#fff', fontSize: 12 }}>
               Add an Event
@@ -210,34 +173,32 @@ export function TodayPage({ theme: _theme }: { theme: ResolvedTheme }) {
             );
           })}
         </div>
-        <div className="lane" style={{ '--h': '156px' } as CSSProperties}>
-          {classes.length > 0
-            ? classes.map((entry, index) => {
-                const [sh, sm] = entry.startTime.split(':').map(Number);
-                const start = (sh ?? 8) * 60 + (sm ?? 0);
-                return (
-                  <div
-                    key={entry.id}
-                    className="tk"
-                    style={{
-                      left: `calc(( ${Math.max(8, Math.floor(start / 60))} - 8) * 8.333%)`,
-                      top: `${index * 52}px`,
-                    }}
-                  >
-                    <Icon name="book" />
-                    {entry.subject}
-                    <Chip tone="lo">Class</Chip>
-                  </div>
-                );
-              })
-            : SAMPLE_SCHEDULE.map((item) => (
-                <div className="tk" key={item.title} style={{ left: item.left, top: item.top }}>
-                  <Icon name={item.icon} />
-                  {item.title}
-                  <Chip tone={item.tone}>{item.chip}</Chip>
+        {classes.length === 0 ? (
+          <p className="text-subtle py-1 text-sm">
+            No classes scheduled for {format(today, 'EEEE')}.
+          </p>
+        ) : (
+          <div className="lane" style={{ '--h': '156px' } as CSSProperties}>
+            {classes.map((entry, index) => {
+              const [sh, sm] = entry.startTime.split(':').map(Number);
+              const start = (sh ?? 8) * 60 + (sm ?? 0);
+              return (
+                <div
+                  key={entry.id}
+                  className="tk"
+                  style={{
+                    left: `calc(( ${Math.max(8, Math.floor(start / 60))} - 8) * 8.333%)`,
+                    top: `${index * 52}px`,
+                  }}
+                >
+                  <Icon name="book" />
+                  {entry.subject}
+                  <Chip tone="lo">Class</Chip>
                 </div>
-              ))}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </Panel>
 
       <div className="g3" style={{ marginTop: 16, gridTemplateColumns: '1fr 1fr 1fr' }}>
@@ -258,15 +219,15 @@ export function TodayPage({ theme: _theme }: { theme: ResolvedTheme }) {
         <section className="gl m4">
           <div className="ct">Next up</div>
           <div style={{ fontSize: 22, marginTop: 16 }}>
-            {classes[0]?.subject ?? 'Computer Networks'}
+            {classes[0]?.subject ?? 'Nothing scheduled'}
           </div>
           <div className="eb" style={{ marginTop: 4 }}>
             {classes[0]
               ? `${classes[0].startTime}${classes[0].room ? ` · ${classes[0].room}` : ''}`
-              : '11:00 · Room B110 · Lecture'}
+              : 'Your next class will appear here'}
           </div>
           <div className="val" style={{ fontSize: 30 }}>
-            {classes[0] ? 'Up next' : 'in 1h 20m'}
+            {classes[0] ? 'Up next' : '—'}
           </div>
         </section>
       </div>
@@ -274,42 +235,43 @@ export function TodayPage({ theme: _theme }: { theme: ResolvedTheme }) {
       <div className="cols a11">
         <Panel>
           <h3>Priority tasks</h3>
-          {openTasks.length > 0
-            ? openTasks.slice(0, 4).map((task) => (
-                <label className="rw" key={task.id}>
-                  <input
-                    type="checkbox"
-                    aria-label={`Mark “${task.title}” as done`}
-                    onChange={() => {
-                      tasks.update(task.id, taskCompletionPatch(task, true));
-                      toast({ message: 'Task completed', tone: 'success' });
-                    }}
-                  />
-                  <span className="g1">
-                    {task.title}
-                    <small>
-                      {task.estimatedMinutes ? `${task.estimatedMinutes}m planned` : 'No estimate'}
-                    </small>
-                  </span>
-                  <Chip tone="hp">High priority</Chip>
-                </label>
-              ))
-            : SAMPLE_TASKS.map((task, index) => (
-                <label className="rw" key={task.title}>
-                  <input
-                    type="checkbox"
-                    checked={sampleChecked[index] ?? false}
-                    onChange={() =>
-                      setSampleChecked((checked) => ({ ...checked, [index]: !checked[index] }))
-                    }
-                  />
-                  <span className="g1">
-                    {task.title}
-                    <small>{task.sub}</small>
-                  </span>
-                  <Chip tone={task.tone}>{task.chip}</Chip>
-                </label>
-              ))}
+          {openTasks.length === 0 ? (
+            <p className="text-subtle py-1 text-sm">No open tasks.</p>
+          ) : (
+            openTasks.slice(0, 4).map((task) => (
+              <label className="rw" key={task.id}>
+                <input
+                  type="checkbox"
+                  aria-label={`Mark “${task.title}” as done`}
+                  onChange={() => {
+                    tasks.update(task.id, taskCompletionPatch(task, true));
+                    toast({ message: 'Task completed', tone: 'success' });
+                  }}
+                />
+                <span className="g1">
+                  {task.title}
+                  <small>
+                    {task.estimatedMinutes ? `${task.estimatedMinutes}m planned` : 'No estimate'}
+                  </small>
+                </span>
+                <Chip
+                  tone={
+                    isValidDayKey(task.dueDate) && task.dueDate < todayKey
+                      ? 'hp'
+                      : task.dueDate === todayKey
+                        ? 'am'
+                        : 'lo'
+                  }
+                >
+                  {isValidDayKey(task.dueDate) && task.dueDate < todayKey
+                    ? 'Overdue'
+                    : task.dueDate === todayKey
+                      ? 'Today'
+                      : 'Task'}
+                </Chip>
+              </label>
+            ))
+          )}
           {tasks.items.filter((task) => task.completed).length > 0 && (
             <details style={{ marginTop: 12 }}>
               <summary style={{ cursor: 'pointer', fontSize: 13 }}>
@@ -343,37 +305,30 @@ export function TodayPage({ theme: _theme }: { theme: ResolvedTheme }) {
         </Panel>
         <Panel>
           <h3>Upcoming deadlines</h3>
-          {activeDeadlines.length > 0
-            ? activeDeadlines.map((deadline) => (
-                <div className="rw" key={deadline.id}>
-                  <Icon name="file" />
-                  <span className="g1">
-                    {deadline.title}
-                    <small>{deadline.subject}</small>
-                  </span>
-                  <Chip
-                    tone={
-                      deadlineStatus(deadline, now) === 'overdue'
-                        ? 'hp'
-                        : deadlineStatus(deadline, now) === 'today'
-                          ? 'am'
-                          : 'lo'
-                    }
-                  >
-                    {format(new Date(`${deadline.dueDate}T12:00:00`), 'd MMM')}
-                  </Chip>
-                </div>
-              ))
-            : SAMPLE_DEADLINES.map((deadline) => (
-                <div className="rw" key={deadline.title}>
-                  <Icon name="file" />
-                  <span className="g1">
-                    {deadline.title}
-                    <small>{deadline.sub}</small>
-                  </span>
-                  <Chip tone={deadline.tone}>{deadline.chip}</Chip>
-                </div>
-              ))}
+          {activeDeadlines.length === 0 ? (
+            <p className="text-subtle py-1 text-sm">Nothing due yet.</p>
+          ) : (
+            activeDeadlines.map((deadline) => (
+              <div className="rw" key={deadline.id}>
+                <Icon name="file" />
+                <span className="g1">
+                  {deadline.title}
+                  <small>{deadline.subject}</small>
+                </span>
+                <Chip
+                  tone={
+                    deadlineStatus(deadline, now) === 'overdue'
+                      ? 'hp'
+                      : deadlineStatus(deadline, now) === 'today'
+                        ? 'am'
+                        : 'lo'
+                  }
+                >
+                  {format(new Date(`${deadline.dueDate}T12:00:00`), 'd MMM')}
+                </Chip>
+              </div>
+            ))
+          )}
           <Link
             to="/deadlines"
             style={{ display: 'inline-block', marginTop: 14, color: '#fff', fontSize: 13 }}
