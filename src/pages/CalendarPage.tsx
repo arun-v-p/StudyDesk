@@ -1,641 +1,417 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import {
+  addDays,
   addMonths,
-  eachDayOfInterval,
-  endOfMonth,
+  differenceInCalendarDays,
   format,
-  isSameDay,
-  isSameMonth,
-  isToday,
+  parseISO,
   startOfMonth,
+  startOfWeek,
   subMonths,
 } from 'date-fns';
-import { CalendarRange, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { IcsTransfer } from '../features/ics/IcsTransfer';
 import { useStore } from '../store/AppStore';
 import { useExamTimetable } from '../store/examTimetable';
-import { useNow } from '../hooks/useNow';
-import { Card, CardHeader, Chip } from '../components/ui/Card';
-import { EmptyState } from '../components/ui/EmptyState';
-import { IconButton } from '../components/ui/IconButton';
-import { Modal, ConfirmDialog } from '../components/ui/Modal';
-import { Select, TextArea, TextField } from '../components/ui/Field';
-import { dayKey, isResolvableDayKey } from '../lib/dates';
-import { deadlineStatus, STATUS_TONE } from '../lib/status';
-import { selectActiveDeadlines } from '../store/selectors';
-import { subjectHue } from '../features/timetable/layout';
-import { CATEGORIES, type Category, type PlannerEntry } from '../types';
-import { IcsTransfer } from '../features/ics/IcsTransfer';
+import { dayKey } from '../lib/dates';
+import { deadlineStatus } from '../lib/status';
+import {
+  Add,
+  Chip,
+  IB,
+  Icon,
+  Panel,
+  Pill,
+  PLAN_NAV,
+  SectionHead,
+  SectionNav,
+  Segmented,
+  type Tone,
+} from '../reference/Reference';
 
-/** Monday-first grid, matching the timetable. Module scope so it is a stable
- *  useMemo dependency rather than a fresh value on every render. */
-const WEEK_STARTS_MONDAY = true;
-
-const CATEGORY_TONE: Record<Category, 'info' | 'warning' | 'success' | 'accent'> = {
-  academic: 'info',
-  work: 'warning',
-  health: 'success',
-  personal: 'accent',
+type SampleEvent = { label: string; tone: Tone };
+type DayEvent = {
+  id: string;
+  title: string;
+  detail: string;
+  tone: Tone;
+  section: 'Deadlines' | 'Completed deadlines' | 'Exams' | 'Events' | 'Plans';
 };
 
-interface FormState {
-  date: string;
-  title: string;
-  description: string;
-  category: Category;
+const SAMPLE_EVENTS: Record<string, SampleEvent[]> = {
+  '2026-12-08': [{ label: 'CN report', tone: 'am' }],
+  '2026-12-09': [{ label: 'Revision', tone: 'lo' }],
+  '2026-12-11': [{ label: 'DS project', tone: 'am' }],
+  '2026-12-15': [
+    { label: 'OS exam', tone: 'hp' },
+    { label: 'Submit record', tone: 'am' },
+    { label: '+1 more', tone: 'lo' },
+  ],
+  '2026-12-17': [{ label: 'DBMS record', tone: 'am' }],
+  '2026-12-18': [{ label: 'DBMS exam', tone: 'hp' }],
+  '2026-12-23': [{ label: 'CN exam', tone: 'hp' }],
+  '2026-12-25': [{ label: 'Christmas', tone: 'im' }],
+};
+
+const EVENT_COLOR: Record<Tone, string> = {
+  lo: '#4f9dff',
+  im: '#3fd68c',
+  hp: '#e8588f',
+  am: '#ffb02e',
+};
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+function toneFor(status: ReturnType<typeof deadlineStatus>): Tone {
+  if (status === 'overdue') return 'hp';
+  if (status === 'today') return 'am';
+  if (status === 'done') return 'im';
+  return 'lo';
 }
 
+/** Keep the day number when moving months, clamped to the new month's length. */
+function selectionForMonth(selected: string, month: Date): string {
+  const day = Number(selected.slice(8, 10)) || 1;
+  const lastDay = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  return dayKey(new Date(month.getFullYear(), month.getMonth(), Math.min(day, lastDay)));
+}
+
+function visible(eventTone: Tone, layers: typeof LAYERS): boolean {
+  if (eventTone === 'im') return layers.Holidays;
+  if (eventTone === 'hp') return layers.Exams;
+  return layers.Classes || layers.Tasks;
+}
+
+const LAYERS = { Classes: true, Tasks: true, Exams: true, Holidays: true };
+
 export function CalendarPage() {
-  const now = useNow(60_000);
-  const { planner, deadlines, timetable, calendarEvents, newPlannerEntry, toast } = useStore();
+  const { deadlines, calendarEvents, planner } = useStore();
   const exams = useExamTimetable();
-  const [month, setMonth] = useState(() => new Date(now.getFullYear(), now.getMonth(), 1));
-  const [selected, setSelected] = useState<Date>(
-    () => new Date(now.getFullYear(), now.getMonth(), now.getDate()),
-  );
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState<FormState>(() => ({
-    date: dayKey(new Date()),
-    title: '',
-    description: '',
-    category: 'academic',
-  }));
-  const [errors, setErrors] = useState<Partial<Record<'title' | 'date', string>>>({});
-  const [pendingDelete, setPendingDelete] = useState<PlannerEntry | null>(null);
+  // The reference shows the December 2026 academic calendar.
+  const [month, setMonth] = useState(() => new Date(2026, 11, 1));
+  const [selected, setSelected] = useState('2026-12-15');
+  const [view, setView] = useState<'Month' | 'Week' | 'Agenda'>('Month');
+  const [importOpen, setImportOpen] = useState(false);
+  const [layers, setLayers] = useState(LAYERS);
+
+  const changeMonth = (next: Date) => {
+    setMonth(next);
+    setSelected(selectionForMonth(selected, next));
+  };
 
   const days = useMemo(() => {
-    const start = startOfMonth(month);
-    const end = endOfMonth(month);
-    const monthDays = eachDayOfInterval({ start, end });
-    // Leading cells from the previous month so the grid is never blank-padded.
-    const lead = WEEK_STARTS_MONDAY ? (start.getDay() + 6) % 7 : start.getDay();
-    const leading: Date[] = [];
-    for (let i = lead; i > 0; i--) {
-      leading.push(new Date(start.getFullYear(), start.getMonth(), start.getDate() - i));
-    }
-    const cells = [...leading, ...monthDays];
-    while (cells.length % 7 !== 0) {
-      const last = cells[cells.length - 1]!;
-      cells.push(new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1));
-    }
-    return cells;
+    const first = startOfMonth(month);
+    const start = startOfWeek(first, { weekStartsOn: 1 });
+    const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+    const offset = (first.getDay() + 6) % 7;
+    const cells = Math.ceil((offset + daysInMonth) / 7) * 7;
+    return Array.from({ length: cells }, (_, index) => {
+      const date = new Date(start);
+      date.setDate(start.getDate() + index);
+      return date;
+    });
   }, [month]);
 
-  const plannerByDate = useMemo(() => {
-    const map = new Map<string, PlannerEntry[]>();
-    for (const p of planner.items) {
-      if (!isResolvableDayKey(p.date)) continue;
-      const list = map.get(p.date);
-      if (list) list.push(p);
-      else map.set(p.date, [p]);
-    }
-    return map;
-  }, [planner.items]);
+  const eventsByDay = useMemo(() => {
+    const map = new Map<string, DayEvent[]>();
+    const push = (key: string, event: DayEvent) => map.set(key, [...(map.get(key) ?? []), event]);
 
-  const activeDeadlines = useMemo(() => selectActiveDeadlines(deadlines.items), [deadlines.items]);
-  const deadlinesByDate = useMemo(() => {
-    const map = new Map<string, (typeof activeDeadlines)[number][]>();
-    for (const deadline of activeDeadlines) {
-      const items = map.get(deadline.dueDate);
-      if (items) items.push(deadline);
-      else map.set(deadline.dueDate, [deadline]);
-    }
-    return map;
-  }, [activeDeadlines]);
-
-  const selectedKey = dayKey(selected);
-  const selectedPlanner = plannerByDate.get(selectedKey) ?? [];
-  const selectedDeadlines = deadlinesByDate.get(selectedKey) ?? [];
-  const selectedCompletedDeadlines = deadlines.items.filter(
-    (d) => d.completed && d.dueDate === selectedKey && isResolvableDayKey(d.dueDate),
-  );
-  const selectedClasses = timetable.items.filter((t) => t.day === selected.getDay());
-  const selectedExams = exams.items.filter((exam) => exam.date === selectedKey);
-  const selectedCalendarEvents = calendarEvents.items.filter((event) =>
-    event.allDay
-      ? event.startDate <= selectedKey && event.endDate > selectedKey
-      : event.startDate <= selectedKey && event.endDate >= selectedKey,
-  );
-
-  const openForm = (existing?: PlannerEntry) => {
-    setErrors({});
-    if (existing) {
-      setEditingId(existing.id);
-      setForm({
-        date: existing.date,
-        title: existing.title,
-        description: existing.description,
-        category: existing.category,
+    for (const deadline of deadlines.items) {
+      push(deadline.dueDate, {
+        id: deadline.id,
+        title: deadline.title,
+        detail: deadline.subject,
+        tone: toneFor(deadlineStatus(deadline)),
+        section: deadline.completed ? 'Completed deadlines' : 'Deadlines',
       });
-    } else {
-      setEditingId(null);
-      setForm({ date: selectedKey, title: '', description: '', category: 'academic' });
     }
-    setFormOpen(true);
-  };
-
-  const submit = () => {
-    const e: Partial<Record<'title' | 'date', string>> = {};
-    if (!form.title.trim()) e.title = 'A title is required.';
-    if (!isResolvableDayKey(form.date)) e.date = 'Pick a valid date.';
-    setErrors(e);
-    if (Object.keys(e).length > 0) return;
-
-    const payload = {
-      date: form.date,
-      title: form.title.trim(),
-      description: form.description.trim(),
-      category: form.category,
-    };
-    if (editingId) {
-      planner.update(editingId, payload);
-      toast({ message: 'Planner entry updated', tone: 'success' });
-    } else {
-      planner.add(newPlannerEntry(payload));
-      toast({ message: 'Added to planner', tone: 'success' });
-    }
-    setFormOpen(false);
-  };
-
-  const remove = (entry: PlannerEntry) => {
-    const removed = planner.remove(entry.id);
-    setPendingDelete(null);
-    if (!removed) return;
-    toast({
-      message: `Deleted “${removed.item.title}”`,
-      tone: 'danger',
-      undoLabel: 'Undo',
-      onUndo: () => planner.restore(removed.item, removed.index),
-    });
-  };
-
-  const monthCounts = useMemo(() => {
-    let dl = 0;
-    let pl = 0;
-    let imported = 0;
-    let exam = 0;
-    for (const d of activeDeadlines) {
-      if (isResolvableDayKey(d.dueDate) && d.dueDate.slice(0, 7) === format(month, 'yyyy-MM')) dl++;
-    }
-    for (const p of planner.items) {
-      if (isResolvableDayKey(p.date) && p.date.slice(0, 7) === format(month, 'yyyy-MM')) pl++;
+    for (const exam of exams.items) {
+      push(exam.date, {
+        id: exam.id,
+        title: exam.subject,
+        detail: `${exam.startTime}–${exam.endTime}`,
+        tone: 'hp',
+        section: 'Exams',
+      });
     }
     for (const event of calendarEvents.items) {
-      if (
-        isResolvableDayKey(event.startDate) &&
-        event.startDate.slice(0, 7) === format(month, 'yyyy-MM')
-      )
-        imported++;
+      // parseISO keeps yyyy-MM-dd local, matching the app's dayKey convention.
+      const start = parseISO(event.startDate);
+      const end = parseISO(event.endDate);
+      const span = Math.max(0, differenceInCalendarDays(end, start));
+      // Mark every covered day, so any selected date sees the event.
+      for (let offset = 0; offset <= span; offset += 1) {
+        push(dayKey(addDays(start, offset)), {
+          id: event.id,
+          title: event.title,
+          detail: event.startTime
+            ? `${event.startTime}${event.endTime ? `–${event.endTime}` : ''}`
+            : '',
+          tone: 'im',
+          section: 'Events',
+        });
+      }
     }
-    for (const item of exams.items) {
-      if (isResolvableDayKey(item.date) && item.date.slice(0, 7) === format(month, 'yyyy-MM'))
-        exam++;
+    for (const entry of planner.items) {
+      push(entry.date, {
+        id: entry.id,
+        title: entry.title,
+        detail: entry.category,
+        tone: 'lo',
+        section: 'Plans',
+      });
     }
-    return { dl, pl, imported, exam };
-  }, [activeDeadlines, planner.items, calendarEvents.items, exams.items, month]);
+    return map;
+  }, [deadlines.items, exams.items, calendarEvents.items, planner.items]);
 
-  const dowLabels = WEEK_STARTS_MONDAY
-    ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-    : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const selectedEvents = (eventsByDay.get(selected) ?? []).filter((event) =>
+    visible(event.tone, layers),
+  );
+  const sampleEvents = SAMPLE_EVENTS[selected] ?? [];
+  const showSample = selectedEvents.length === 0 && sampleEvents.length > 0;
+
+  const toggleLayer = (name: keyof typeof layers) =>
+    setLayers((current) => ({ ...current, [name]: !current[name] }));
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
+    <>
+      <SectionNav items={PLAN_NAV} active="/calendar" />
+
+      <div className="wh">
         <div>
-          <h2 className="text-fg text-xl font-bold tracking-tight">Calendar &amp; planner</h2>
-          <p className="text-subtle mt-0.5 text-sm">
-            {format(month, 'MMMM yyyy')} · {monthCounts.dl} deadline
-            {monthCounts.dl === 1 ? '' : 's'} · {monthCounts.pl} planned
-            {' · '}
-            {monthCounts.imported} imported · {monthCounts.exam} exam
-            {monthCounts.exam === 1 ? '' : 's'}
-          </p>
+          <div className="eb">Academic calendar</div>
+          <h2 className="t">{format(month, 'MMMM yyyy')}</h2>
         </div>
-        <div className="ml-auto flex items-center gap-1.5">
-          <IconButton
-            aria-label="Go to today"
-            onClick={() => {
-              setMonth(new Date(now.getFullYear(), now.getMonth(), 1));
-              setSelected(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
-            }}
-          >
-            <CalendarRange className="h-4 w-4" aria-hidden="true" />
-          </IconButton>
-          <IconButton aria-label="Previous month" onClick={() => setMonth((m) => subMonths(m, 1))}>
-            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-          </IconButton>
-          <IconButton aria-label="Next month" onClick={() => setMonth((m) => addMonths(m, 1))}>
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </IconButton>
-          <button type="button" className="btn btn--primary ml-1" onClick={() => openForm()}>
-            <Plus className="h-4 w-4" aria-hidden="true" /> Plan entry
-          </button>
-          <IcsTransfer />
-        </div>
+        <span className="sp" />
+        <Segmented
+          options={['Month', 'Week', 'Agenda'] as const}
+          value={view}
+          onChange={setView}
+          label="Calendar view"
+        />
+        <IB label="Previous month" onClick={() => changeMonth(subMonths(month, 1))}>
+          <Icon name="left" />
+        </IB>
+        <IB label="Next month" onClick={() => changeMonth(addMonths(month, 1))}>
+          <Icon name="right" />
+        </IB>
+        <Pill dark onClick={() => setImportOpen((open) => !open)}>
+          Import college calendar
+        </Pill>
+        <Add label="Event" />
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[1.5fr_1fr]">
-        <Card className="!p-4">
-          <div
-            className="grid grid-cols-7 gap-1"
-            role="grid"
-            aria-label={format(month, 'MMMM yyyy')}
+      {importOpen && (
+        <aside className="dw">
+          <IcsTransfer />
+        </aside>
+      )}
+
+      <div className="dr">
+        <span className="eb">Layers</span>
+        {(['Classes', 'Tasks', 'Exams', 'Holidays'] as const).map((name) => (
+          <label
+            className={`cp ${name === 'Classes' ? 'lo' : name === 'Tasks' ? 'am' : name === 'Exams' ? 'hp' : 'im'}`}
+            key={name}
           >
-            {dowLabels.map((d) => (
-              <div
-                key={d}
-                role="columnheader"
-                className="text-subtle py-1.5 text-center text-[10.5px] font-bold tracking-wider uppercase"
-              >
-                {d}
-              </div>
-            ))}
-            {days.map((day) => {
-              const key = dayKey(day);
-              const dayPlanner = plannerByDate.get(key) ?? [];
-              const dayDeadlines = deadlinesByDate.get(key) ?? [];
-              const dayEvents = calendarEvents.items.filter((event) =>
-                event.allDay
-                  ? event.startDate <= key && event.endDate > key
-                  : event.startDate <= key && event.endDate >= key,
+            <input
+              type="checkbox"
+              checked={layers[name]}
+              onChange={() => toggleLayer(name)}
+              aria-label={`${name} layer`}
+            />
+            {name}
+          </label>
+        ))}
+      </div>
+
+      {view === 'Week' && (
+        <Panel style={{ marginTop: 0, marginBottom: 16 }}>
+          <div className="cal">
+            {Array.from({ length: 7 }, (_, index) => {
+              const date = addDays(startOfWeek(parseISO(selected), { weekStartsOn: 1 }), index);
+              const key = dayKey(date);
+              const rows = (eventsByDay.get(key) ?? []).filter((event) =>
+                visible(event.tone, layers),
               );
-              const dayExams = exams.items.filter((exam) => exam.date === key);
-              const hasClass = timetable.items.some((t) => t.day === day.getDay());
-              const isSelected = isSameDay(day, selected);
-              const inMonth = isSameMonth(day, month);
               return (
-                <button
+                <div
+                  className={`d${key === selected ? 's' : ''}${key === dayKey(new Date()) ? 't' : ''}`}
                   key={key}
-                  type="button"
-                  role="gridcell"
-                  aria-selected={isSelected}
-                  aria-current={isToday(day) ? 'date' : undefined}
-                  aria-label={`${format(day, 'd MMMM yyyy')}${
-                    dayDeadlines.length + dayPlanner.length + dayEvents.length + dayExams.length > 0
-                      ? `, ${dayDeadlines.length + dayPlanner.length + dayEvents.length + dayExams.length} item${
-                          dayDeadlines.length +
-                            dayPlanner.length +
-                            dayEvents.length +
-                            dayExams.length ===
-                          1
-                            ? ''
-                            : 's'
-                        }`
-                      : ''
-                  }`}
-                  onClick={() => setSelected(day)}
-                  onDoubleClick={() => openForm()}
-                  className={`calendar-day ${isSelected ? 'calendar-day--selected' : ''} ${
-                    isToday(day) && !isSelected ? 'calendar-day--today' : ''
-                  } ${inMonth ? '' : 'calendar-day--out'}`}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setSelected(key)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      setSelected(key);
+                    }
+                  }}
                 >
-                  <span className="calendar-day__number">{format(day, 'd')}</span>
-                  <span className="flex h-1 gap-[3px]" aria-hidden="true">
-                    {dayDeadlines.slice(0, 2).map((d) => {
-                      const st = deadlineStatus(d, now);
-                      return (
-                        <span
-                          key={d.id}
-                          className={`h-1 w-1 rounded-full ${
-                            st === 'overdue' || d.priority === 'high'
-                              ? 'bg-danger'
-                              : d.priority === 'medium'
-                                ? 'bg-warning'
-                                : 'bg-info'
-                          }`}
-                        />
-                      );
-                    })}
-                    {dayPlanner.slice(0, 2).map((p) => (
-                      <span key={p.id} className="bg-success h-1 w-1 rounded-full" />
-                    ))}
-                    {dayEvents.slice(0, 2).map((event) => (
-                      <span key={event.id} className="bg-accent h-1 w-1 rounded-full" />
-                    ))}
-                    {dayExams.slice(0, 2).map((exam) => (
-                      <span key={exam.id} className="bg-warning h-1 w-1 rounded-full" />
-                    ))}
-                    {!dayPlanner.length &&
-                      !dayDeadlines.length &&
-                      !dayEvents.length &&
-                      !dayExams.length &&
-                      hasClass && <span className="bg-accent h-1 w-1 rounded-full" />}
-                  </span>
-                </button>
+                  {format(date, 'EEE d')}
+                  {rows.map((event) => (
+                    <span
+                      className="ev"
+                      key={event.id}
+                      style={{ '--c': EVENT_COLOR[event.tone] } as CSSProperties}
+                    >
+                      {event.title}
+                    </span>
+                  ))}
+                </div>
               );
             })}
           </div>
+        </Panel>
+      )}
 
-          <div className="border-border mt-3.5 flex flex-wrap gap-x-4 gap-y-1.5 border-t pt-3.5">
-            <LegendItem className="bg-danger" label="High priority" />
-            <LegendItem className="bg-warning" label="Medium" />
-            <LegendItem className="bg-info" label="Low" />
-            <LegendItem className="bg-success" label="Planner" />
-            <LegendItem className="bg-accent" label="Class" />
-            <LegendItem className="bg-warning" label="Exam" />
-          </div>
-        </Card>
+      {view === 'Agenda' && (
+        <Panel style={{ marginTop: 0, marginBottom: 16 }}>
+          {Array.from(eventsByDay.keys())
+            .filter((key) => key >= selected)
+            .sort()
+            .slice(0, 14)
+            .map((key) =>
+              (eventsByDay.get(key) ?? [])
+                .filter((event) => visible(event.tone, layers))
+                .map((event) => (
+                  <div className="rw" key={`${key}-${event.id}`}>
+                    <Icon name="clock" />
+                    <span className="g1">
+                      {event.title}
+                      <small>{format(parseISO(key), 'EEE d MMM')}</small>
+                    </span>
+                    <Chip tone={event.tone}>{event.section}</Chip>
+                  </div>
+                )),
+            )}
+        </Panel>
+      )}
 
-        <div className="space-y-4">
-          <Card>
-            <CardHeader
-              title={format(selected, 'EEE d MMMM')}
-              action={
-                <button
-                  type="button"
-                  className="btn btn--ghost !min-h-8 !py-1 !text-xs"
-                  onClick={() => openForm()}
-                >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add
-                </button>
-              }
-            />
-
-            {selectedPlanner.length === 0 &&
-            selectedDeadlines.length === 0 &&
-            selectedCompletedDeadlines.length === 0 &&
-            selectedClasses.length === 0 &&
-            selectedCalendarEvents.length === 0 &&
-            selectedExams.length === 0 ? (
-              <p className="text-subtle py-1 text-sm">Nothing on this date.</p>
-            ) : (
-              <div className="space-y-4">
-                {selectedPlanner.length > 0 && (
-                  <section aria-label="Planner entries">
-                    <h3 className="text-2xs text-success mb-2 font-bold tracking-wider uppercase">
-                      Planner
-                    </h3>
-                    <ul className="space-y-2">
-                      {selectedPlanner.map((p) => (
-                        <li key={p.id} className="group flex items-start gap-2.5">
-                          <Chip tone={CATEGORY_TONE[p.category]}>{p.category}</Chip>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-fg text-sm">{p.title}</p>
-                            {p.description && (
-                              <p className="text-subtle mt-0.5 text-xs">{p.description}</p>
-                            )}
-                          </div>
-                          <span className="row-actions flex gap-0.5">
-                            <IconButton
-                              aria-label={`Edit “${p.title}”`}
-                              size="sm"
-                              onClick={() => openForm(p)}
-                            >
-                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                            </IconButton>
-                            <IconButton
-                              aria-label={`Delete “${p.title}”`}
-                              tone="danger"
-                              size="sm"
-                              onClick={() => setPendingDelete(p)}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            </IconButton>
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
-
-                {selectedDeadlines.length > 0 && (
-                  <section aria-label="Deadlines">
-                    <h3 className="text-2xs text-warning mb-2 font-bold tracking-wider uppercase">
-                      Deadlines
-                    </h3>
-                    <ul className="space-y-2">
-                      {selectedDeadlines.map((d) => {
-                        const st = deadlineStatus(d, now);
-                        return (
-                          <li key={d.id} className="flex items-center gap-2.5">
-                            <Chip tone={STATUS_TONE[st]}>{d.priority}</Chip>
-                            <span
-                              className={`min-w-0 flex-1 truncate text-sm ${d.completed ? 'text-subtle line-through' : 'text-fg'}`}
-                            >
-                              {d.title}
-                            </span>
-                            {d.dueTime && (
-                              <span className="text-2xs text-subtle shrink-0 font-mono">
-                                {d.dueTime}
-                              </span>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </section>
-                )}
-
-                {selectedCompletedDeadlines.length > 0 && (
-                  <section aria-label="Completed deadlines">
-                    <h3 className="text-2xs text-success mb-2 font-bold tracking-wider uppercase">
-                      Completed deadlines
-                    </h3>
-                    <ul className="space-y-2">
-                      {selectedCompletedDeadlines.map((d) => (
-                        <li key={d.id} className="flex items-center gap-2.5">
-                          <Chip tone="success">Completed</Chip>
-                          <span className="text-subtle min-w-0 flex-1 truncate text-sm line-through">
-                            {d.title}
-                          </span>
-                          {d.dueTime && (
-                            <span className="text-2xs text-subtle shrink-0 font-mono">
-                              {d.dueTime}
-                            </span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
-
-                {selectedClasses.length > 0 && (
-                  <section aria-label="Classes">
-                    <h3 className="text-2xs text-accent mb-2 font-bold tracking-wider uppercase">
-                      Classes
-                    </h3>
-                    <ul className="space-y-1.5">
-                      {selectedClasses.map((c) => (
-                        <li key={c.id} className="flex items-center gap-2.5">
-                          <span
-                            aria-hidden="true"
-                            className="h-2 w-2 shrink-0 rounded-full"
-                            style={{ background: `hsl(${subjectHue(c.subject)} 65% 55%)` }}
-                          />
-                          <span className="text-fg min-w-0 flex-1 truncate text-sm">
-                            {c.subject}
-                          </span>
-                          <span className="text-2xs text-subtle shrink-0 font-mono">
-                            {c.startTime}–{c.endTime}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
-
-                {selectedExams.length > 0 && (
-                  <section aria-label="Exams">
-                    <h3 className="text-2xs text-warning mb-2 font-bold tracking-wider uppercase">
-                      Exams
-                    </h3>
-                    <ul className="space-y-1.5">
-                      {selectedExams.map((exam) => (
-                        <li key={exam.id} className="flex items-center gap-2.5">
-                          <span
-                            aria-hidden="true"
-                            className="bg-warning h-2 w-2 shrink-0 rounded-full"
-                          />
-                          <span className="text-fg min-w-0 flex-1 truncate text-sm">
-                            {exam.subject}
-                          </span>
-                          <span className="text-2xs text-subtle shrink-0 font-mono">
-                            {exam.startTime}–{exam.endTime}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
-
-                {selectedCalendarEvents.length > 0 && (
-                  <section aria-label="Imported calendar events">
-                    <h3 className="text-2xs text-accent mb-2 font-bold tracking-wider uppercase">
-                      Imported events
-                    </h3>
-                    <ul className="space-y-2">
-                      {selectedCalendarEvents.map((event) => (
-                        <li key={event.id} className="flex items-start gap-2.5">
-                          <div className="min-w-0 flex-1">
-                            <p className="text-fg text-sm">{event.title}</p>
-                            <p className="text-subtle text-xs">
-                              {event.allDay
-                                ? 'All day'
-                                : `${event.startTime}${event.endTime ? `–${event.endTime}` : ''}`}
-                              {event.location ? ` · ${event.location}` : ''}
-                            </p>
-                            {event.description && (
-                              <p className="text-subtle mt-0.5 text-xs">{event.description}</p>
-                            )}
-                          </div>
-                          <IconButton
-                            aria-label={`Delete imported event ${event.title}`}
-                            tone="danger"
-                            size="sm"
-                            onClick={() => {
-                              const removed = calendarEvents.remove(event.id);
-                              if (!removed) return;
-                              toast({
-                                message: `Deleted “${event.title}”`,
-                                tone: 'danger',
-                                undoLabel: 'Undo',
-                                onUndo: () => calendarEvents.restore(removed.item, removed.index),
-                              });
-                            }}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          </IconButton>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
+      <div className="cols a21" style={{ marginTop: 0 }}>
+        <Panel style={{ margin: 0 }}>
+          <div className="cal" role="grid" aria-label={format(month, 'MMMM yyyy')}>
+            {WEEKDAYS.map((day) => (
+              <div className="wd" key={day}>
+                {day}
               </div>
-            )}
-          </Card>
-
-          {planner.items.length === 0 &&
-            deadlines.items.length === 0 &&
-            calendarEvents.items.length === 0 &&
-            exams.items.length === 0 && (
-              <Card>
-                <EmptyState
-                  compact
-                  icon={<CalendarRange className="h-5 w-5" aria-hidden="true" />}
-                  title="Nothing planned yet"
-                  description="Pick a day and add an entry, or create a deadline — both appear here as colour-coded dots."
-                />
-              </Card>
-            )}
-        </div>
-      </div>
-
-      <Modal
-        open={formOpen}
-        onClose={() => setFormOpen(false)}
-        title={editingId ? 'Edit planner entry' : 'Add to planner'}
-        footer={
-          <>
-            <button type="button" className="btn btn--ghost" onClick={() => setFormOpen(false)}>
-              <X className="h-4 w-4" aria-hidden="true" /> Cancel
-            </button>
-            <button type="button" className="btn btn--primary" onClick={submit}>
-              {editingId ? 'Save changes' : 'Add entry'}
-            </button>
-          </>
-        }
-      >
-        <form
-          className="space-y-3.5"
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit();
-          }}
-        >
-          <div className="grid gap-3.5 sm:grid-cols-2">
-            <TextField
-              label="Date"
-              type="date"
-              required
-              value={form.date}
-              error={errors.date}
-              onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
-            />
-            <Select
-              label="Category"
-              value={form.category}
-              onChange={(e) => setForm((f) => ({ ...f, category: e.target.value as Category }))}
-              options={CATEGORIES.map((c) => ({
-                value: c,
-                label: c[0]!.toUpperCase() + c.slice(1),
-              }))}
-            />
+            ))}
+            {days.map((date) => {
+              const key = dayKey(date);
+              const day = date.getDate();
+              const outside = date.getMonth() !== month.getMonth();
+              const real = eventsByDay.get(key) ?? [];
+              const markers = real.length
+                ? real.map((event) => ({ label: event.title, tone: event.tone }))
+                : (SAMPLE_EVENTS[key] ?? []);
+              const shown = markers.filter((event) => visible(event.tone, layers));
+              const activeCount = real.filter(
+                (event) => event.section !== 'Completed deadlines' && visible(event.tone, layers),
+              ).length;
+              const itemLabel = activeCount
+                ? `, ${activeCount} item${activeCount === 1 ? '' : 's'}`
+                : '';
+              const className = [
+                'd',
+                outside ? 'o' : '',
+                key === dayKey(new Date()) ? 't' : '',
+                key === selected ? 's' : '',
+                key === dayKey(new Date(2026, 11, 25)) ? 'h' : '',
+                real.some((event) => event.section === 'Completed deadlines') ? 'h' : '',
+              ]
+                .filter(Boolean)
+                .join(' ');
+              return (
+                <div
+                  className={className}
+                  key={key}
+                  role="gridcell"
+                  tabIndex={0}
+                  aria-label={`${format(date, 'd MMMM yyyy')}${itemLabel}`}
+                  aria-selected={key === selected}
+                  aria-current={key === dayKey(new Date()) ? 'date' : undefined}
+                  onClick={() => setSelected(key)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      setSelected(key);
+                    }
+                  }}
+                >
+                  {day}
+                  {shown.map((event, index) => (
+                    <span
+                      className={`ev${event.label === '+1 more' ? 'more' : ''}`}
+                      key={`${event.label}-${index}`}
+                      style={{ '--c': EVENT_COLOR[event.tone] } as CSSProperties}
+                    >
+                      {event.label}
+                    </span>
+                  ))}
+                </div>
+              );
+            })}
           </div>
-          <TextField
-            label="Title"
-            required
-            value={form.title}
-            error={errors.title}
-            onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-            placeholder="e.g. Study group — Numerical Methods"
-            autoComplete="off"
-          />
-          <TextArea
-            label="Description"
-            rows={3}
-            value={form.description}
-            onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-            placeholder="Optional"
-          />
-        </form>
-      </Modal>
+        </Panel>
 
-      <ConfirmDialog
-        open={pendingDelete != null}
-        title="Delete this entry?"
-        description={pendingDelete ? `“${pendingDelete.title}” will be removed.` : undefined}
-        onCancel={() => setPendingDelete(null)}
-        onConfirm={() => pendingDelete && remove(pendingDelete)}
-      />
-    </div>
-  );
-}
-
-function LegendItem({ className, label }: { className: string; label: string }) {
-  return (
-    <span className="text-2xs text-subtle flex items-center gap-1.5">
-      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${className}`} />
-      {label}
-    </span>
+        <Panel style={{ margin: 0 }}>
+          <SectionHead
+            title={`${format(new Date(`${selected}T12:00:00`), 'EEE, d MMMM')}`}
+            meta={`${selectedEvents.length || (showSample ? sampleEvents.length : 0)} items`}
+          />
+          {selectedEvents.length > 0 &&
+            (['Deadlines', 'Completed deadlines', 'Exams', 'Events', 'Plans'] as const).map(
+              (section) => {
+                const rows = selectedEvents.filter((event) => event.section === section);
+                if (rows.length === 0) return null;
+                return (
+                  <section key={section} aria-label={section}>
+                    {rows.map((row) => (
+                      <div className="rw" key={row.id}>
+                        <Icon
+                          name={
+                            section === 'Exams' ? 'clock' : section === 'Plans' ? 'book' : 'file'
+                          }
+                        />
+                        <span className="g1">
+                          {row.title}
+                          <small>{row.detail}</small>
+                        </span>
+                        <Chip tone={row.tone}>{section}</Chip>
+                      </div>
+                    ))}
+                  </section>
+                );
+              },
+            )}
+          {showSample && (
+            <>
+              <div className="rw">
+                <Icon name="clock" />
+                <span className="g1">
+                  OS exam<small>10:00 · Hall 2</small>
+                </span>
+                <Chip tone="hp">Exam</Chip>
+              </div>
+              <div className="rw">
+                <Icon name="file" />
+                <span className="g1">
+                  Submit DBMS record<small>By 18:00</small>
+                </span>
+                <Chip tone="am">Task</Chip>
+              </div>
+              <div className="rw">
+                <Icon name="book" />
+                <span className="g1">
+                  Revise deadlocks<small>19:00</small>
+                </span>
+                <Chip tone="lo">Plan</Chip>
+              </div>
+            </>
+          )}
+          <h3 style={{ marginTop: 22 }}>Next 7 days</h3>
+          <span className="eb">1 exam · 3 tasks · 0 holidays</span>
+        </Panel>
+      </div>
+    </>
   );
 }

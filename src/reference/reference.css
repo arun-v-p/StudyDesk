@@ -1,0 +1,283 @@
+/* StudyDesk reference design tokens + shell integration.
+   ds.css is the verbatim token/specification stylesheet; this file only maps it
+   onto the React application shell without changing reference values. */
+
+:root,
+:root[data-theme='dark'],
+:root[data-theme='light'] {
+  color-scheme: dark;
+  --sd-bg: #060607;
+  --sd-surface: #101012;
+  --sd-raised: #151517;
+  --sd-overlay: #1a1a1d;
+  --sd-sunken: #111113;
+  --sd-border: #2c2c30;
+  --sd-border-strong: #3a3a3e;
+  --sd-border-input: #6b6a70;
+  --sd-fg: #f2f1ee;
+  --sd-muted: #c9c8cc;
+  --sd-subtle: #9b9aa0;
+  --sd-accent: #ffb02e;
+  --sd-accent-hover: #ffbb45;
+  --sd-accent-fg: #111111;
+  --sd-accent-soft: #322716;
+  --sd-ring: #ffb02e;
+  --sd-success: #3fd68c;
+  --sd-success-soft: #173228;
+  --sd-warning: #ffb02e;
+  --sd-warning-soft: #332716;
+  --sd-danger: #e8588f;
+  --sd-danger-soft: #351d29;
+  --sd-info: #4f9dff;
+  --sd-info-soft: #1d2b3d;
+  --radius-card: 28px;
+  --font-sans: Inter, 'Segoe UI', system-ui, sans-serif;
+}
+
+.app {
+  min-height: 100svh;
+}
+
+.win {
+  min-height: calc(100svh - 14px);
+}
+
+.win > main {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  padding: 0 30px 34px;
+}
+
+.win > main > * {
+  min-width: 0;
+}
+
+.win h1,
+.win h2,
+.win h3 {
+  letter-spacing: 0;
+}
+
+.win p {
+  margin: 0;
+}
+
+/* Shell notices only appear when a real error/update exists. */
+.win > .sd-notice {
+  margin: 0 30px 12px;
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 12px;
+  border: 1px solid #3a3a3e;
+  background: #141416;
+  color: #f2f1ee;
+}
+
+.win > .sd-notice[role='alert'] {
+  border-color: #e8588f;
+  color: #e8588f;
+}
+
+/* The account control uses the reference .me capsule. */
+.me button {
+  border: 0;
+  background: none;
+  color: inherit;
+  padding: 0;
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.me button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.me-popover {
+  position: absolute;
+  z-index: 80;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 280px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #101012;
+  padding: 14px;
+  box-shadow: -24px 0 60px rgba(0, 0, 0, 0.55);
+}
+
+.me-popover p {
+  color: #9b9aa0;
+  font-size: 12px;
+  margin: 0 0 10px;
+}
+
+.me-popover .pill {
+  width: 100%;
+  margin-top: 6px;
+}
+
+/* Grid and flex children have an automatic min-content floor. Remove it so
+   long labels shrink/wrap inside the reference columns instead of widening
+   the page at narrow viewports. */
+.g3 > *,
+.cols > *,
+.wh > *,
+.dr > * {
+  min-width: 0;
+}
+
+.pn,
+.th {
+  min-width: 0;
+}
+
+.th > * {
+  min-width: 0;
+}
+
+/* Timeline tokens keep their reference size but clip overflowing labels. */
+.tk {
+  overflow: hidden;
+}
+
+/* Capsule rows must be able to shrink: long titles and status chips share the
+   same line. The text truncates instead of widening the row. */
+.rw .g1 {
+  min-width: 0;
+  overflow: hidden;
+}
+.rw .g1 > small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rw .cp {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Keep subject and room on separate lines even when a timetable cell is narrow. */
+.cl b,
+.cl small {
+  overflow-wrap: normal;
+}
+.cl small {
+  display: block;
+  margin-top: 2px;
+}
+@media (max-width: 1200px) {
+  .cl {
+    padding: 6px 8px;
+  }
+}
+
+/* Row titles act as the reference editor's selection target. */
+.row-edit {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Native controls inherit the reference font and sizing everywhere. */
+.win input:not([type='checkbox']),
+.win select,
+.win textarea {
+  font: inherit;
+}
+
+.win input[type='checkbox'] {
+  cursor: pointer;
+}
+
+/* Focus rings remain visible (accessibility) without altering reference paint. */
+.win :focus-visible {
+  outline: 2px solid #ffbb45;
+  outline-offset: 2px;
+}
+
+@media (max-width: 860px) {
+  .win {
+    min-height: 100svh;
+  }
+  .win > main {
+    padding: 0 18px 34px;
+  }
+  .win > .sd-notice {
+    margin-left: 18px;
+    margin-right: 18px;
+  }
+  .g3,
+  .cols,
+  .hero,
+  .wh,
+  .dr,
+  .tg,
+  .hb,
+  .settings-reference-layout {
+    grid-template-columns: 1fr !important;
+  }
+  .wh,
+  .dr,
+  .hero,
+  .tg {
+    display: flex !important;
+    flex-wrap: wrap;
+  }
+  .tg > * {
+    min-width: 0;
+  }
+  /* Sub-navigation must wrap rather than push the shell wider. */
+  .sub {
+    flex-wrap: wrap;
+  }
+  /* Seven equal day columns with no min-content floor from event pills. */
+  .cal {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .cal > * {
+    min-width: 0;
+  }
+  /* Timeline tokens are absolutely positioned: contain them in the lane. */
+  .lane {
+    overflow: hidden;
+  }
+  .tk {
+    right: 6px;
+    width: auto;
+    max-width: none;
+  }
+  .a3 > .pn:first-child,
+  .at > .pn:first-child {
+    width: 100%;
+  }
+}
+
+@media (max-width: 520px) {
+  .win > main {
+    padding: 0 12px 28px;
+  }
+  .hero h1,
+  .wh .t {
+    font-size: 24px;
+  }
+  .top > .ml-auto {
+    display: none;
+  }
+  .cal {
+    gap: 4px;
+  }
+  .cal .d {
+    min-height: 78px;
+    padding: 5px;
+  }
+}

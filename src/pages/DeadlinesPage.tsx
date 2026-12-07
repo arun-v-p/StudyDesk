@@ -1,405 +1,409 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { format, parseISO } from 'date-fns';
-import { Check, ListTodo, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useStore } from '../store/AppStore';
-import { useNow } from '../hooks/useNow';
-import { Card, Chip } from '../components/ui/Card';
-import { EmptyState } from '../components/ui/EmptyState';
-import { IconButton } from '../components/ui/IconButton';
-import { Modal, ConfirmDialog } from '../components/ui/Modal';
-import { Select, TextArea, TextField } from '../components/ui/Field';
-import { dayKey, dateTimeKey, isResolvableDayKey } from '../lib/dates';
+import { deadlineStatus, sortDeadlines } from '../lib/status';
+import { selectActiveDeadlines } from '../store/selectors';
 import {
-  deadlineStatus,
-  relativeDue,
-  sortDeadlines,
-  STATUS_LABEL,
-  STATUS_TONE,
-  type DeadlineStatus,
-} from '../lib/status';
-import { PRIORITIES, type Deadline, type Priority } from '../types';
+  Add,
+  Chip,
+  Icon,
+  Panel,
+  Pill,
+  PLAN_NAV,
+  SectionHead,
+  SectionNav,
+  Segmented,
+  type Tone,
+} from '../reference/Reference';
+import type { Deadline, Priority } from '../types';
 
-interface FormState {
+type Row = {
+  id: string;
   title: string;
-  subject: string;
-  description: string;
-  dueDate: string;
-  dueTime: string;
-  priority: Priority;
+  meta: string;
+  chips: { tone: Tone; label: string }[];
+  deadline?: Deadline;
+};
+
+const SAMPLE_ROWS: { heading: string; rows: Row[] }[] = [
+  {
+    heading: 'Overdue',
+    rows: [
+      {
+        id: 's1',
+        title: 'Python lab record',
+        meta: '· Python · was due Sat',
+        chips: [
+          { tone: 'hp', label: 'High priority' },
+          { tone: 'hp', label: 'Overdue 2d' },
+        ],
+      },
+      {
+        id: 's2',
+        title: 'CD assignment 2',
+        meta: '· Compiler Design · was due Fri',
+        chips: [
+          { tone: 'im', label: 'Important' },
+          { tone: 'hp', label: 'Overdue 3d' },
+        ],
+      },
+    ],
+  },
+  {
+    heading: 'Today & tomorrow',
+    rows: [
+      {
+        id: 's3',
+        title: 'OS assignment 3',
+        meta: '· Operating Systems · 18:00 · 2/3 subtasks',
+        chips: [
+          { tone: 'hp', label: 'High priority' },
+          { tone: 'am', label: 'In progress' },
+        ],
+      },
+      {
+        id: 's4',
+        title: 'CN lab report',
+        meta: '· Networks · tomorrow',
+        chips: [
+          { tone: 'im', label: 'Important' },
+          { tone: 'lo', label: 'Not started' },
+        ],
+      },
+    ],
+  },
+  {
+    heading: 'This week',
+    rows: [
+      {
+        id: 's5',
+        title: 'DS mini project',
+        meta: '· Data Structures · 11 Dec',
+        chips: [
+          { tone: 'lo', label: 'Low Priority' },
+          { tone: 'am', label: 'In progress' },
+        ],
+      },
+      {
+        id: 's6',
+        title: 'DBMS record',
+        meta: '· DBMS · 10 Dec',
+        chips: [
+          { tone: 'im', label: 'Important' },
+          { tone: 'lo', label: 'Not started' },
+        ],
+      },
+    ],
+  },
+];
+
+const PRIORITY_TONE: Record<Priority, Tone> = { low: 'lo', medium: 'im', high: 'hp' };
+
+/** Minimal, honest quick-add: title + optional weekday/time + !priority. */
+function parseQuickAdd(
+  text: string,
+): { title: string; dueDate: string; dueTime: string; priority: Priority } | null {
+  let title = text.trim();
+  if (!title) return null;
+  let priority: Priority = 'medium';
+  if (/\s!high\b/i.test(title)) {
+    priority = 'high';
+    title = title.replace(/\s!high\b/i, '');
+  } else if (/\s!(important|medium)\b/i.test(title)) {
+    priority = 'medium';
+    title = title.replace(/\s!(important|medium)\b/i, '');
+  } else if (/\s!low\b/i.test(title)) {
+    priority = 'low';
+    title = title.replace(/\s!low\b/i, '');
+  }
+
+  const date = new Date();
+  const weekday = title.match(/\b(mon|tue|wed|thu|fri|sat|sun)(day)?\b/i);
+  if (weekday) {
+    const names = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+    const target = names.indexOf(weekday[1]?.toLowerCase().slice(0, 3) ?? '');
+    if (target >= 0) {
+      let delta = (target - date.getDay() + 7) % 7;
+      if (delta === 0) delta = 7;
+      date.setDate(date.getDate() + delta);
+    }
+    title = title.replace(weekday[0], '');
+  }
+  let dueTime = '';
+  const time = title.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
+  if (time) {
+    const hour = (Number(time[1]) % 12) + ((time[3] ?? '').toLowerCase() === 'pm' ? 12 : 0);
+    dueTime = `${String(hour).padStart(2, '0')}:${time[2] ?? '00'}`;
+    title = title.replace(time[0] ?? '', '');
+  }
+  return {
+    title: title.replace(/\s+/g, ' ').trim(),
+    dueDate: format(date, 'yyyy-MM-dd'),
+    dueTime,
+    priority,
+  };
 }
-
-const EMPTY_FORM = (): FormState => ({
-  title: '',
-  subject: '',
-  description: '',
-  dueDate: dayKey(new Date()),
-  dueTime: '17:00',
-  priority: 'medium',
-});
-
-const GROUPS: DeadlineStatus[] = ['overdue', 'today', 'tomorrow', 'upcoming'];
 
 export function DeadlinesPage() {
-  const now = useNow(60_000);
   const { deadlines, newDeadline, toast } = useStore();
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState<FormState>(EMPTY_FORM);
-  const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
-  const [pendingDelete, setPendingDelete] = useState<Deadline | null>(null);
-  const [showCompleted, setShowCompleted] = useState(false);
+  const [quick, setQuick] = useState('');
+  const [filter, setFilter] = useState<'All' | 'Overdue' | 'Today' | 'Upcoming'>('All');
+  const [groupBy, setGroupBy] = useState('Due date');
+  const [selected, setSelected] = useState<Deadline | null>(null);
+  const [editTitle, setEditTitle] = useState('OS assignment 3');
+  const [checked, setChecked] = useState<Record<string, boolean>>({});
 
-  const sorted = useMemo(() => sortDeadlines(deadlines.items), [deadlines.items]);
+  const active = useMemo(
+    () => sortDeadlines(selectActiveDeadlines(deadlines.items)),
+    [deadlines.items],
+  );
 
-  const grouped = useMemo(() => {
-    const out: Record<DeadlineStatus, Deadline[]> = {
-      overdue: [],
-      today: [],
-      tomorrow: [],
-      upcoming: [],
-      done: [],
-    };
-    for (const d of sorted) out[deadlineStatus(d, now)].push(d);
-    return out;
-  }, [sorted, now]);
+  // Keep the editor bound to a real row whenever one exists. A stale selection
+  // was the reason the editor could show a deadline while Save said none was
+  // selected.
+  useEffect(() => {
+    if (active.length === 0) {
+      setSelected(null);
+      return;
+    }
+    if (!selected || !active.some((item) => item.id === selected.id)) {
+      setSelected(active[0]!);
+      setEditTitle(active[0]!.title);
+    }
+  }, [active, selected]);
 
-  const openForm = (existing?: Deadline) => {
-    setErrors({});
-    if (existing) {
-      setEditingId(existing.id);
-      setForm({
-        title: existing.title,
-        subject: existing.subject,
-        description: existing.description,
-        dueDate: existing.dueDate,
-        dueTime: existing.dueTime,
-        priority: existing.priority,
+  const selectRow = (row: Row) => {
+    if (!row.deadline) return;
+    setSelected(row.deadline);
+    setEditTitle(row.deadline.title);
+  };
+
+  const groups: { heading: string; rows: Row[] }[] = active.length
+    ? [
+        {
+          heading: 'Active deadlines',
+          rows: active.map((deadline) => ({
+            id: deadline.id,
+            title: deadline.title,
+            meta: `· ${deadline.subject}${deadline.dueTime ? ` · ${deadline.dueTime}` : ''} · ${format(parseISO(deadline.dueDate), 'd MMM')}`,
+            chips: [
+              { tone: PRIORITY_TONE[deadline.priority], label: `${deadline.priority} priority` },
+              {
+                tone: deadlineStatus(deadline) === 'overdue' ? 'hp' : 'am',
+                label: deadlineStatus(deadline),
+              },
+            ],
+            deadline,
+          })),
+        },
+      ]
+    : filter === 'Overdue' || filter === 'Today'
+      ? SAMPLE_ROWS.filter((group) =>
+          filter === 'Overdue' ? group.heading === 'Overdue' : group.heading === 'Today & tomorrow',
+        )
+      : SAMPLE_ROWS;
+
+  const addQuick = () => {
+    const parsed = parseQuickAdd(quick);
+    if (!parsed) return;
+    const item = newDeadline({ ...parsed, subject: '', description: '' });
+    deadlines.add(item);
+    setSelected(item);
+    setEditTitle(item.title);
+    setQuick('');
+    toast({ message: 'Deadline added', tone: 'success' });
+  };
+
+  const save = () => {
+    // With no stored deadline the editor is an intentional UI placeholder;
+    // saving it must not claim a selection failure.
+    if (!selected) return;
+    deadlines.update(selected.id, { title: editTitle });
+    setSelected(null);
+    toast({ message: 'Deadline saved', tone: 'success' });
+  };
+
+  const remove = () => {
+    if (!selected) return;
+    const removed = deadlines.remove(selected.id);
+    setSelected(null);
+    if (removed)
+      toast({
+        message: `Deleted “${removed.item.title}”`,
+        tone: 'danger',
+        undoLabel: 'Undo',
+        onUndo: () => deadlines.restore(removed.item, removed.index),
       });
-    } else {
-      setEditingId(null);
-      setForm(EMPTY_FORM());
-    }
-    setFormOpen(true);
   };
-
-  const validate = (f: FormState): Partial<Record<keyof FormState, string>> => {
-    const e: Partial<Record<keyof FormState, string>> = {};
-    if (!f.title.trim()) e.title = 'A title is required.';
-    if (!isResolvableDayKey(f.dueDate)) e.dueDate = 'Pick a valid date.';
-    return e;
-  };
-
-  const submit = () => {
-    const found = validate(form);
-    setErrors(found);
-    if (Object.keys(found).length > 0) return;
-
-    const payload = {
-      title: form.title.trim(),
-      subject: form.subject.trim(),
-      description: form.description.trim(),
-      dueDate: form.dueDate,
-      dueTime: form.dueTime,
-      priority: form.priority,
-    };
-
-    if (editingId) {
-      deadlines.update(editingId, payload);
-      toast({ message: 'Deadline updated', tone: 'success' });
-    } else {
-      deadlines.add(newDeadline(payload));
-      toast({ message: 'Deadline added', tone: 'success' });
-    }
-    setFormOpen(false);
-  };
-
-  const remove = (d: Deadline) => {
-    const removed = deadlines.remove(d.id);
-    setPendingDelete(null);
-    if (!removed) return;
-    toast({
-      message: `Deleted “${removed.item.title}”`,
-      tone: 'danger',
-      undoLabel: 'Undo',
-      onUndo: () => deadlines.restore(removed.item, removed.index),
-    });
-  };
-
-  const toggleComplete = (d: Deadline) => {
-    deadlines.update(d.id, { completed: !d.completed });
-    toast({ message: d.completed ? 'Marked as not done' : 'Deadline completed', tone: 'success' });
-  };
-
-  const total = deadlines.items.length;
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
+    <>
+      <SectionNav items={PLAN_NAV} active="/deadlines" />
+      <div className="wh">
         <div>
-          <h2 className="text-fg text-xl font-bold tracking-tight">Deadlines</h2>
-          <p className="text-subtle mt-0.5 text-sm">
-            {grouped.overdue.length > 0 ? `${grouped.overdue.length} overdue · ` : ''}
-            {sorted.filter((d) => !d.completed).length} open
-          </p>
+          <div className="eb">2 overdue · 3 due this week</div>
+          <h2 className="t">Deadlines</h2>
         </div>
-        <button type="button" className="btn btn--primary ml-auto" onClick={() => openForm()}>
-          <Plus className="h-4 w-4" aria-hidden="true" /> Add deadline
-        </button>
+        <span className="sp" />
+        <Add
+          label="New deadline"
+          onClick={() => toast({ message: 'Use the quick-add field below.', tone: 'info' })}
+        />
       </div>
 
-      {total === 0 ? (
-        <Card>
-          <EmptyState
-            icon={<ListTodo className="h-7 w-7" aria-hidden="true" />}
-            title="No deadlines yet"
-            description="Add your first deadline and StudyDesk groups it by urgency, pins it to the calendar and counts down to the minute."
-            actions={
-              <button type="button" className="btn btn--primary" onClick={() => openForm()}>
-                <Plus className="h-4 w-4" aria-hidden="true" /> Add deadline
-              </button>
-            }
+      <div className="dr">
+        <div style={{ flex: 1, maxWidth: 520 }}>
+          <input
+            aria-label="Quick add"
+            placeholder="Quick add: OS assignment fri 6pm !high"
+            style={{ margin: 0, borderRadius: 999 }}
+            value={quick}
+            onChange={(event) => setQuick(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                addQuick();
+              }
+            }}
           />
-        </Card>
-      ) : (
-        <>
-          {GROUPS.map((status) => {
-            const items = grouped[status];
-            if (items.length === 0) return null;
-            return (
-              <section key={status} aria-labelledby={`grp-${status}`}>
-                <h3 id={`grp-${status}`} className="section-title mb-2 flex items-center gap-2">
-                  {STATUS_LABEL[status]}
-                  <span className="text-2xs text-subtle font-mono font-normal tracking-normal normal-case">
-                    {items.length}
-                  </span>
-                </h3>
-                <ul className="space-y-2">
-                  {items.map((d) => (
-                    <DeadlineRow
-                      key={d.id}
-                      deadline={d}
-                      now={now}
-                      onEdit={() => openForm(d)}
-                      onDelete={() => setPendingDelete(d)}
-                      onToggle={() => toggleComplete(d)}
-                    />
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-
-          {grouped.done.length > 0 && (
-            <section aria-labelledby="grp-done">
-              <button
-                type="button"
-                onClick={() => setShowCompleted((v) => !v)}
-                aria-expanded={showCompleted}
-                className="section-title hover:text-muted mb-2 flex items-center gap-2"
-              >
-                <span aria-hidden="true">{showCompleted ? '▾' : '▸'}</span>
-                Completed
-                <span className="text-2xs text-subtle font-mono font-normal tracking-normal normal-case">
-                  {grouped.done.length}
-                </span>
-              </button>
-              {showCompleted && (
-                <ul className="space-y-2">
-                  {grouped.done.map((d) => (
-                    <DeadlineRow
-                      key={d.id}
-                      deadline={d}
-                      now={now}
-                      onEdit={() => openForm(d)}
-                      onDelete={() => setPendingDelete(d)}
-                      onToggle={() => toggleComplete(d)}
-                    />
-                  ))}
-                </ul>
-              )}
-            </section>
-          )}
-        </>
-      )}
-
-      <Modal
-        open={formOpen}
-        onClose={() => setFormOpen(false)}
-        title={editingId ? 'Edit deadline' : 'Add deadline'}
-        footer={
-          <>
-            <button type="button" className="btn btn--ghost" onClick={() => setFormOpen(false)}>
-              <X className="h-4 w-4" aria-hidden="true" /> Cancel
-            </button>
-            <button type="button" className="btn btn--primary" onClick={submit}>
-              {editingId ? 'Save changes' : 'Add deadline'}
-            </button>
-          </>
-        }
-      >
-        <form
-          className="space-y-3.5"
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit();
-          }}
-        >
-          <TextField
-            label="Title"
-            required
-            value={form.title}
-            error={errors.title}
-            onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-            placeholder="e.g. Submit dissertation draft"
-            autoComplete="off"
-          />
-          <div className="grid gap-3.5 sm:grid-cols-2">
-            <TextField
-              label="Subject or course"
-              value={form.subject}
-              onChange={(e) => setForm((f) => ({ ...f, subject: e.target.value }))}
-              placeholder="ME-301"
-              autoComplete="off"
-            />
-            <Select
-              label="Priority"
-              value={form.priority}
-              onChange={(e) => setForm((f) => ({ ...f, priority: e.target.value as Priority }))}
-              options={PRIORITIES.map((p) => ({
-                value: p,
-                label: p[0]!.toUpperCase() + p.slice(1),
-              }))}
-            />
-            <TextField
-              label="Due date"
-              type="date"
-              required
-              value={form.dueDate}
-              error={errors.dueDate}
-              onChange={(e) => setForm((f) => ({ ...f, dueDate: e.target.value }))}
-            />
-            <TextField
-              label="Due time"
-              type="time"
-              value={form.dueTime}
-              hint="Leave blank for an all-day deadline."
-              onChange={(e) => setForm((f) => ({ ...f, dueTime: e.target.value }))}
-            />
-          </div>
-          <TextArea
-            label="Description"
-            rows={3}
-            value={form.description}
-            onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-            placeholder="Optional details, links, submission instructions…"
-          />
-          {editingId && isResolvableDayKey(form.dueDate) && (
-            <p className="text-subtle text-xs">
-              Shows as{' '}
-              <strong className="text-muted font-semibold">
-                {format(parseISO(form.dueDate), 'EEE d MMM yyyy')}
-              </strong>
-              {form.dueTime ? ` at ${form.dueTime}` : ', all day'}
-            </p>
-          )}
-        </form>
-      </Modal>
-
-      <ConfirmDialog
-        open={pendingDelete != null}
-        title="Delete this deadline?"
-        description={pendingDelete ? `“${pendingDelete.title}” will be removed.` : undefined}
-        onCancel={() => setPendingDelete(null)}
-        onConfirm={() => pendingDelete && remove(pendingDelete)}
-      />
-    </div>
-  );
-}
-
-function DeadlineRow({
-  deadline: d,
-  now,
-  onEdit,
-  onDelete,
-  onToggle,
-}: {
-  deadline: Deadline;
-  now: Date;
-  onEdit: () => void;
-  onDelete: () => void;
-  onToggle: () => void;
-}) {
-  const status = deadlineStatus(d, now);
-  const rail =
-    status === 'overdue'
-      ? 'bg-danger'
-      : status === 'today'
-        ? 'bg-warning'
-        : status === 'done'
-          ? 'bg-success'
-          : 'bg-info';
-
-  return (
-    <li>
-      <Card as="li" interactive className="group !p-3.5">
-        <div className="flex items-start gap-3">
-          <span
-            aria-hidden="true"
-            className={`mt-1 w-1 shrink-0 self-stretch rounded-full ${rail}`}
-          />
-          <button
-            type="button"
-            role="checkbox"
-            aria-checked={d.completed}
-            aria-label={d.completed ? `Mark “${d.title}” as not done` : `Mark “${d.title}” as done`}
-            onClick={onToggle}
-            className={`checkbox mt-0.5 ${d.completed ? 'checkbox--on' : ''}`}
-          >
-            <Check className="h-3 w-3" aria-hidden="true" strokeWidth={3.4} />
-          </button>
-
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <p
-                className={`text-sm font-semibold ${d.completed ? 'text-subtle line-through' : 'text-fg'}`}
-              >
-                {d.title}
-              </p>
-              {!d.completed && <Chip tone={STATUS_TONE[status]}>{relativeDue(d, now)}</Chip>}
-              {d.priority === 'high' && !d.completed && <Chip tone="danger">High</Chip>}
-              {d.priority === 'medium' && !d.completed && <Chip tone="warning">Medium</Chip>}
-              {d.priority === 'low' && !d.completed && <Chip tone="info">Low</Chip>}
-            </div>
-            <p className="text-subtle mt-1 flex flex-wrap items-center gap-x-2 text-xs">
-              {d.subject && <span className="text-muted font-medium">{d.subject}</span>}
-              {isResolvableDayKey(d.dueDate) && (
-                <span>{format(parseISO(d.dueDate), 'EEE d MMM')}</span>
-              )}
-              {d.dueTime && <span>· {d.dueTime}</span>}
-              {d.completed && <span>· completed</span>}
-            </p>
-            {d.description && (
-              <p className="text-muted mt-1.5 text-xs leading-relaxed">{d.description}</p>
-            )}
-          </div>
-
-          <span className="row-actions flex shrink-0 gap-0.5">
-            <IconButton aria-label={`Edit “${d.title}”`} size="sm" onClick={onEdit}>
-              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-            </IconButton>
-            <IconButton
-              aria-label={`Delete “${d.title}”`}
-              tone="danger"
-              size="sm"
-              onClick={onDelete}
-            >
-              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-            </IconButton>
-          </span>
         </div>
-      </Card>
-    </li>
+        <Segmented
+          options={['All', 'Overdue', 'Today', 'Upcoming'] as const}
+          value={filter}
+          onChange={setFilter}
+          label="Deadline filter"
+        />
+        <span className="sp" />
+        <span className="eb">Group by</span>
+        <div style={{ width: 150 }}>
+          <select
+            aria-label="Group by"
+            style={{ margin: 0 }}
+            value={groupBy}
+            onChange={(event) => setGroupBy(event.target.value)}
+          >
+            <option>Due date</option>
+            <option>Subject</option>
+            <option>Priority</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="cols a21" style={{ marginTop: 0 }}>
+        <Panel style={{ margin: 0 }}>
+          {groups.map((group) => (
+            <div key={group.heading}>
+              <h3 style={group.heading !== groups[0]?.heading ? { marginTop: 20 } : undefined}>
+                {group.heading}
+              </h3>
+              {group.rows.map((row) => (
+                <div
+                  className="rw c"
+                  key={row.id}
+                  style={row.id === 's3' ? { outline: '1px solid #ffb02e' } : undefined}
+                >
+                  <input
+                    type="checkbox"
+                    checked={row.deadline ? row.deadline.completed : (checked[row.id] ?? false)}
+                    aria-label={`Mark “${row.title}” as done`}
+                    onChange={(event) => {
+                      setChecked((state) => ({ ...state, [row.id]: event.target.checked }));
+                      if (row.deadline && event.target.checked)
+                        deadlines.update(row.deadline.id, { completed: true });
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="g1 row-edit"
+                    onClick={() => selectRow(row)}
+                    aria-label={`Edit ${row.title}`}
+                  >
+                    {row.title} <span className="eb">{row.meta}</span>
+                  </button>
+                  {row.id === 's3' && <Icon name="bell" />}
+                  {row.chips.map((chip, index) => (
+                    <Chip key={`${chip.label}-${index}`} tone={chip.tone}>
+                      {chip.label}
+                    </Chip>
+                  ))}
+                </div>
+              ))}
+            </div>
+          ))}
+        </Panel>
+
+        <aside className="dw">
+          <SectionHead
+            title="Edit deadline"
+            action={
+              <a href="#close" aria-label="Close" style={{ marginLeft: 'auto' }}>
+                <Icon name="close" />
+              </a>
+            }
+            style={{ marginBottom: 0 }}
+          />
+          <label className="f">
+            Title
+            <input
+              value={selected ? editTitle : 'OS assignment 3'}
+              onChange={(event) => setEditTitle(event.target.value)}
+            />
+          </label>
+          <label className="f">
+            Subject
+            <select defaultValue="Operating Systems">
+              <option>Operating Systems</option>
+              <option>DBMS</option>
+            </select>
+          </label>
+          <label className="f">
+            Linked exam
+            <select defaultValue="OS exam · 15 Dec">
+              <option>OS exam · 15 Dec</option>
+              <option>None</option>
+            </select>
+          </label>
+          <label className="f">
+            Due
+            <input defaultValue="7 Dec 2026, 18:00" />
+          </label>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <label className="f">
+              Priority
+              <select>
+                <option>High priority</option>
+                <option>Important</option>
+              </select>
+            </label>
+            <label className="f">
+              Reminder
+              <select>
+                <option>1 day before</option>
+                <option>2 hours before</option>
+              </select>
+            </label>
+          </div>
+          <h3 style={{ marginTop: 18 }}>Subtasks</h3>
+          <label className="rw c">
+            <input type="checkbox" defaultChecked />
+            <span className="g1">Q1–Q5</span>
+          </label>
+          <label className="rw c">
+            <input type="checkbox" defaultChecked />
+            <span className="g1">Q6–Q8</span>
+          </label>
+          <label className="rw c">
+            <input type="checkbox" />
+            <span className="g1">Proofread &amp; submit</span>
+          </label>
+          <p style={{ marginTop: 18 }}>
+            <Pill onClick={save}>Save</Pill>{' '}
+            <Pill dark onClick={remove}>
+              Delete
+            </Pill>
+          </p>
+        </aside>
+      </div>
+    </>
   );
 }
-
-export { dateTimeKey };

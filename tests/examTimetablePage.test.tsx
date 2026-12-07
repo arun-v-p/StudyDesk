@@ -4,131 +4,116 @@ import { describe, expect, it } from 'vitest';
 import { AppStoreProvider } from '../src/store/AppStore';
 import { ExamTimetablePage } from '../src/pages/ExamTimetablePage';
 
+function renderPage() {
+  return render(
+    <AppStoreProvider>
+      <ExamTimetablePage />
+    </AppStoreProvider>,
+  );
+}
+
+async function openAddForm(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Add exam' }));
+}
+
+async function submitAdd(user: ReturnType<typeof userEvent.setup>) {
+  const buttons = screen.getAllByRole('button', { name: 'Add exam' });
+  await user.click(buttons[buttons.length - 1]!);
+}
+
+async function fillForm(
+  user: ReturnType<typeof userEvent.setup>,
+  values: { subject: string; courseCode?: string; semester?: string; date?: string },
+) {
+  await user.type(screen.getByRole('textbox', { name: 'Subject' }), values.subject);
+  if (values.courseCode)
+    await user.type(screen.getByRole('textbox', { name: 'Course code' }), values.courseCode);
+  if (values.semester)
+    await user.type(screen.getByRole('textbox', { name: 'Semester' }), values.semester);
+  if (values.date)
+    fireEvent.change(screen.getByLabelText('Exam date'), { target: { value: values.date } });
+}
+
 describe('Exam Timetable page', () => {
   it('rejects an empty exam date before adding, then accepts a valid date', async () => {
-    // The type=button footer bypassed native required validation and saved an exam that vanished on reload.
     const user = userEvent.setup();
-    render(
-      <AppStoreProvider>
-        <ExamTimetablePage />
-      </AppStoreProvider>,
-    );
+    renderPage();
 
-    await user.click(screen.getAllByRole('button', { name: 'Add exam' })[0]!);
-    const dialog = screen.getByRole('dialog', { name: 'Add exam' });
-    await user.type(within(dialog).getByRole('textbox', { name: /^Subject/ }), 'Linear Algebra');
-    const date = within(dialog).getByLabelText(/^Exam date/);
-    fireEvent.change(date, { target: { value: '' } });
-    await user.click(within(dialog).getByRole('button', { name: 'Add exam' }));
+    await openAddForm(user);
+    await fillForm(user, { subject: 'Linear Algebra' });
+    await submitAdd(user);
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Pick a valid exam date.');
-    expect(screen.queryByRole('cell', { name: 'Linear Algebra' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Pick a valid exam date.');
+    expect(screen.queryByText('Linear Algebra')).not.toBeInTheDocument();
 
-    fireEvent.change(date, { target: { value: '2030-01-02' } });
-    await user.click(within(dialog).getByRole('button', { name: 'Add exam' }));
-    expect(await screen.findByRole('cell', { name: 'Linear Algebra' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Exam date'), { target: { value: '2030-01-02' } });
+    await submitAdd(user);
+    expect(await screen.findByText('Linear Algebra')).toBeInTheDocument();
   });
 
   it('restores a deleted exam from the Undo toast', async () => {
-    // Exam deletion had no undo path despite other collection pages preserving the removed row.
     const user = userEvent.setup();
-    render(
-      <AppStoreProvider>
-        <ExamTimetablePage />
-      </AppStoreProvider>,
-    );
+    renderPage();
 
-    await user.click(screen.getAllByRole('button', { name: 'Add exam' })[0]!);
-    const dialog = screen.getByRole('dialog', { name: 'Add exam' });
-    await user.type(within(dialog).getByRole('textbox', { name: /^Subject/ }), 'Linear Algebra');
-    await user.click(within(dialog).getByRole('button', { name: 'Add exam' }));
-    await screen.findByRole('cell', { name: 'Linear Algebra' });
+    await openAddForm(user);
+    await fillForm(user, { subject: 'Linear Algebra', date: '2030-01-02' });
+    await submitAdd(user);
+    await screen.findByText('Linear Algebra');
 
     await user.click(screen.getByRole('button', { name: 'Delete Linear Algebra' }));
-    await user.click(
-      within(screen.getByRole('dialog', { name: 'Delete this exam?' })).getByRole('button', {
-        name: 'Delete',
-      }),
-    );
-    expect(screen.queryByRole('cell', { name: 'Linear Algebra' })).not.toBeInTheDocument();
+    const dialog = screen.getByRole('dialog', { name: 'Delete this exam?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    expect(screen.queryByText('Linear Algebra')).not.toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'Undo' }));
-    expect(await screen.findByRole('cell', { name: 'Linear Algebra' })).toBeInTheDocument();
+    expect(await screen.findByText('Linear Algebra')).toBeInTheDocument();
   });
 
-  it('renders accessible timetable columns and allows status changes and editing', async () => {
+  it('allows status changes and editing through the row controls', async () => {
     const user = userEvent.setup();
-    render(
-      <AppStoreProvider>
-        <ExamTimetablePage />
-      </AppStoreProvider>,
-    );
+    renderPage();
 
-    await user.click(screen.getAllByRole('button', { name: 'Add exam' })[0]!);
-    const dialog = screen.getByRole('dialog', { name: 'Add exam' });
-    await user.type(within(dialog).getByRole('textbox', { name: /^Subject/ }), 'Physics II');
-    await user.type(within(dialog).getByRole('textbox', { name: /^Course code/ }), 'PHY202');
-    await user.type(within(dialog).getByRole('textbox', { name: /^Semester/ }), 'IV');
-    await user.click(within(dialog).getByRole('button', { name: 'Add exam' }));
+    await openAddForm(user);
+    await fillForm(user, {
+      subject: 'Physics II',
+      courseCode: 'PHY202',
+      semester: 'IV',
+      date: '2030-02-03',
+    });
+    await submitAdd(user);
+    expect(await screen.findByText(/PHY202/)).toBeInTheDocument();
+    expect(screen.getByText('IV')).toBeInTheDocument();
 
-    const table = screen.getByRole('table', { name: 'Exam timetable' });
-    for (const heading of [
-      'Sl. No.',
-      'Date',
-      'Day',
-      'Time',
-      'Course Code',
-      'Subject / Exam Name',
-      'Semester',
-      'Venue / Room',
-      'Status',
-    ]) {
-      expect(
-        within(table).getByRole('columnheader', { name: new RegExp(heading) }),
-      ).toBeInTheDocument();
-    }
-    expect(within(table).getByRole('cell', { name: 'PHY202' })).toBeInTheDocument();
-    expect(within(table).getByRole('cell', { name: 'IV' })).toBeInTheDocument();
-
-    await user.click(within(table).getByRole('button', { name: 'Mark Physics II completed' }));
-    expect(within(table).getByText('Completed')).toBeInTheDocument();
-    await user.click(within(table).getByRole('button', { name: 'Edit Physics II' }));
-    const editDialog = screen.getByRole('dialog', { name: 'Edit exam' });
-    const courseCode = within(editDialog).getByRole('textbox', { name: /^Course code/ });
+    await user.click(screen.getByRole('button', { name: 'Mark Physics II completed' }));
+    expect(screen.getByText('Completed')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Edit Physics II' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit exam' });
+    const courseCode = within(dialog).getByRole('textbox', { name: 'Course code' });
     await user.clear(courseCode);
     await user.type(courseCode, 'PHY203');
-    await user.click(within(editDialog).getByRole('button', { name: 'Save changes' }));
-    expect(within(table).getByRole('cell', { name: 'PHY203' })).toBeInTheDocument();
-    expect(within(table).getByText('Completed')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText(/PHY203/)).toBeInTheDocument();
+    expect(screen.getByText('Completed')).toBeInTheDocument();
   });
 
-  it('sorts the exam table by date in either direction', async () => {
+  it('sorts exams by date in either direction', async () => {
     const user = userEvent.setup();
-    render(
-      <AppStoreProvider>
-        <ExamTimetablePage />
-      </AppStoreProvider>,
-    );
+    renderPage();
 
-    const addExam = async (subject: string, dateValue: string) => {
-      await user.click(screen.getAllByRole('button', { name: 'Add exam' })[0]!);
-      const dialog = screen.getByRole('dialog', { name: 'Add exam' });
-      await user.type(within(dialog).getByRole('textbox', { name: /^Subject/ }), subject);
-      fireEvent.change(within(dialog).getByLabelText(/^Exam date/), {
-        target: { value: dateValue },
-      });
-      await user.click(within(dialog).getByRole('button', { name: 'Add exam' }));
+    const add = async (subject: string, date: string) => {
+      await openAddForm(user);
+      await fillForm(user, { subject, date });
+      await submitAdd(user);
+      await screen.findByText(subject);
     };
+    await add('Later exam', '2030-10-20');
+    await add('Earlier exam', '2030-10-10');
 
-    await addExam('Later exam', '2030-10-20');
-    await addExam('Earlier exam', '2030-10-10');
-    const table = screen.getByRole('table', { name: 'Exam timetable' });
-    const subjectCells = () =>
-      within(table)
-        .getAllByRole('row')
-        .slice(1)
-        .map((row) => within(row).getAllByRole('cell')[5]?.textContent);
-    expect(subjectCells()).toEqual(['Earlier exam', 'Later exam']);
-    await user.click(within(table).getByRole('button', { name: /Date/ }));
-    expect(subjectCells()).toEqual(['Later exam', 'Earlier exam']);
+    const order = () =>
+      Array.from(document.querySelectorAll('.rw .g1'))
+        .map((row) => row.firstChild?.textContent ?? '')
+        .filter((title) => title.endsWith('exam'));
+    expect(order()[0]).toBe('Earlier exam');
+    await user.click(screen.getByRole('button', { name: 'Sort by Date' }));
+    expect(order()[0]).toBe('Later exam');
   });
 });

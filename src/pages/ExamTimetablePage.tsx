@@ -1,398 +1,404 @@
 import { useMemo, useState } from 'react';
 import { format, parseISO } from 'date-fns';
-import { CalendarDays, Check, ChevronDown, ChevronUp, Pencil, Plus, Trash2, X } from 'lucide-react';
-import { Card, Chip } from '../components/ui/Card';
-import { EmptyState } from '../components/ui/EmptyState';
-import { IconButton } from '../components/ui/IconButton';
-import { Modal, ConfirmDialog } from '../components/ui/Modal';
-import { TextArea, TextField } from '../components/ui/Field';
-import { dayKey, isResolvableDayKey, toMinutes } from '../lib/dates';
 import { useExamTimetable } from '../store/examTimetable';
 import { createId } from '../lib/id';
-import type { ExamTimetableEntry } from '../types';
 import { useStore } from '../store/AppStore';
+import {
+  Add,
+  Chip,
+  Hero,
+  Icon,
+  Panel,
+  Pill,
+  PLAN_NAV,
+  Progress,
+  SectionNav,
+  type Tone,
+} from '../reference/Reference';
+import type { ExamTimetableEntry } from '../types';
 
-const EMPTY = (): Omit<ExamTimetableEntry, 'id'> => ({
-  subject: '',
-  date: dayKey(new Date()),
-  startTime: '09:00',
-  endTime: '12:00',
-  room: '',
-  note: '',
-  validFrom: dayKey(new Date()),
-  validUntil: dayKey(new Date()),
-});
+const SAMPLE_EXAMS = [
+  {
+    title: 'Operating Systems',
+    meta: 'Tue 15 Dec · 10:00 · Hall 2 · Seat A-14',
+    percent: 40,
+    chips: [
+      { tone: 'am' as Tone, label: 'Revising' },
+      { tone: 'hp' as Tone, label: '8 days' },
+    ],
+    outline: true,
+    icon: 'file' as const,
+  },
+  {
+    title: 'DBMS',
+    meta: 'Fri 18 Dec · 10:00 · Hall 1',
+    percent: 15,
+    chips: [
+      { tone: 'lo' as Tone, label: 'Scheduled' },
+      { tone: 'am' as Tone, label: '11 days' },
+    ],
+    icon: 'file' as const,
+  },
+  {
+    title: 'Computer Networks',
+    meta: 'Wed 23 Dec · 14:00 · Hall 4',
+    percent: 5,
+    chips: [
+      { tone: 'lo' as Tone, label: 'Scheduled' },
+      { tone: 'lo' as Tone, label: '16 days' },
+    ],
+    icon: 'file' as const,
+  },
+  {
+    title: 'Data Structures',
+    meta: 'Sat 28 Nov · 10:00',
+    percent: 0,
+    chips: [{ tone: 'im' as Tone, label: 'Completed' }],
+    icon: 'check' as const,
+  },
+];
 
-type DisplayStatus = 'today' | 'upcoming' | 'past' | 'completed';
-type SortDirection = 'ascending' | 'descending';
+const SYLLABUS = [
+  'M1 Introduction',
+  'M2 Process management',
+  'M3 Deadlocks',
+  'M4 Memory management',
+  'M5 File systems',
+];
 
-const statusTone: Record<DisplayStatus, 'warning' | 'accent' | 'neutral' | 'success'> = {
-  today: 'warning',
-  upcoming: 'accent',
-  past: 'neutral',
-  completed: 'success',
+type Draft = {
+  subject: string;
+  courseCode: string;
+  semester: string;
+  date: string;
 };
+
+const EMPTY_DRAFT: Draft = { subject: '', courseCode: '', semester: '', date: '' };
 
 export function ExamTimetablePage() {
   const exams = useExamTimetable();
   const { toast } = useStore();
-  const [formOpen, setFormOpen] = useState(false);
-  const [form, setForm] = useState(EMPTY);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<ExamTimetableEntry | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [sortDirection, setSortDirection] = useState<SortDirection>('ascending');
-  const today = dayKey(new Date());
-  const rows = useMemo(
-    () =>
-      [...exams.items].sort((a, b) => {
-        const order = `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`);
-        return sortDirection === 'ascending' ? order : -order;
-      }),
-    [exams.items, sortDirection],
-  );
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  const [error, setError] = useState<string | null>(null);
+  const [descending, setDescending] = useState(false);
+  const [editing, setEditing] = useState<ExamTimetableEntry | null>(null);
+  const [editDraft, setEditDraft] = useState<Draft>(EMPTY_DRAFT);
+  const [deleting, setDeleting] = useState<ExamTimetableEntry | null>(null);
+  const [ticks, setTicks] = useState<Record<number, boolean>>({ 0: true, 1: true });
 
-  const openForm = (exam?: ExamTimetableEntry) => {
-    setEditingId(exam?.id ?? null);
-    setForm(exam ? { ...EMPTY(), ...exam } : EMPTY());
-    setFormError(null);
-    setFormOpen(true);
+  const realExams = useMemo(() => {
+    const sorted = [...exams.items].sort((a, b) => a.date.localeCompare(b.date));
+    if (descending) sorted.reverse();
+    return sorted;
+  }, [exams.items, descending]);
+
+  const addExam = () => {
+    if (!draft.date) {
+      setError('Pick a valid exam date.');
+      return;
+    }
+    exams.add({
+      id: createId(),
+      subject: draft.subject.trim(),
+      courseCode: draft.courseCode.trim(),
+      semester: draft.semester.trim(),
+      date: draft.date,
+      startTime: '10:00',
+      endTime: '11:00',
+      room: '',
+      note: '',
+      validFrom: '2020-01-01',
+      validUntil: '2099-12-31',
+      completed: false,
+    });
+    setDraft(EMPTY_DRAFT);
+    setError(null);
+    setAdding(false);
   };
 
-  const submit = () => {
-    if (!isResolvableDayKey(form.date)) {
-      setFormError('Pick a valid exam date.');
-      return;
-    }
-    if (
-      !form.subject.trim() ||
-      toMinutes(form.startTime) == null ||
-      toMinutes(form.endTime) == null
-    ) {
-      setFormError('Enter a subject and valid start and end times.');
-      return;
-    }
-    if (form.validUntil < form.validFrom) {
-      setFormError('Valid until must be on or after valid from.');
-      return;
-    }
-    if (form.endTime <= form.startTime) {
-      setFormError('End time must be after start time.');
-      return;
-    }
-    const payload = {
-      ...form,
-      subject: form.subject.trim(),
-      courseCode: form.courseCode?.trim() || undefined,
-      semester: form.semester?.trim() || undefined,
-    };
-    if (editingId) {
-      exams.update(editingId, payload);
-      toast({ message: 'Exam updated', tone: 'success' });
-    } else {
-      exams.add({ ...payload, id: createId() });
-      toast({ message: 'Exam added', tone: 'success' });
-    }
-    setFormError(null);
-    setFormOpen(false);
+  const saveEdit = () => {
+    if (!editing) return;
+    exams.update(editing.id, {
+      subject: editDraft.subject,
+      courseCode: editDraft.courseCode,
+      semester: editDraft.semester,
+      date: editDraft.date || editing.date,
+    });
+    setEditing(null);
   };
 
-  const displayStatus = (exam: ExamTimetableEntry): DisplayStatus =>
-    exam.completed
-      ? 'completed'
-      : exam.date < today
-        ? 'past'
-        : exam.date === today
-          ? 'today'
-          : 'upcoming';
+  const removeExam = () => {
+    if (!deleting) return;
+    const removed = exams.remove(deleting.id);
+    setDeleting(null);
+    if (removed)
+      toast({
+        message: `Deleted “${removed.item.subject}”`,
+        tone: 'danger',
+        undoLabel: 'Undo',
+        onUndo: () => exams.restore(removed.item, removed.index),
+      });
+  };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <div>
-          <h2 className="text-fg text-xl font-bold tracking-tight">Exam Timetable</h2>
-          <p className="text-subtle mt-0.5 text-sm">
-            Separate from your recurring weekly class timetable.
-          </p>
-        </div>
-        <button type="button" className="btn btn--primary ml-auto" onClick={() => openForm()}>
-          <Plus className="h-4 w-4" aria-hidden="true" /> Add exam
-        </button>
-      </div>
-      {rows.length === 0 ? (
-        <Card>
-          <EmptyState
-            icon={<CalendarDays className="h-7 w-7" aria-hidden="true" />}
-            title="No exams yet"
-            description="Add your exam schedule to see it in a clear, printable timetable."
-            actions={
-              <button type="button" className="btn btn--primary" onClick={() => openForm()}>
-                <Plus className="h-4 w-4" aria-hidden="true" /> Add exam
-              </button>
-            }
-          />
-        </Card>
-      ) : (
-        <Card className="!p-0">
-          <div
-            className="overflow-x-auto"
-            role="region"
-            aria-label="Exam timetable, horizontally scrollable"
-          >
-            <table className="w-full min-w-[1080px] border-collapse text-left text-sm">
-              <caption className="sr-only">Exam timetable</caption>
-              <thead className="bg-sunken text-subtle border-border border-b text-xs font-bold tracking-wide uppercase">
-                <tr>
-                  <th scope="col" className="px-3 py-3">
-                    Sl. No.
-                  </th>
-                  <th scope="col" aria-sort={sortDirection} className="px-3 py-3">
-                    <button
-                      type="button"
-                      className="inline-flex items-center gap-1.5 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-                      onClick={() =>
-                        setSortDirection((direction) =>
-                          direction === 'ascending' ? 'descending' : 'ascending',
-                        )
-                      }
-                    >
-                      Date
-                      {sortDirection === 'ascending' ? (
-                        <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-                      ) : (
-                        <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                      )}
-                      <span className="sr-only">
-                        {sortDirection === 'ascending' ? 'Sorted ascending' : 'Sorted descending'}
-                      </span>
-                    </button>
-                  </th>
-                  <th scope="col" className="px-3 py-3">
-                    Day
-                  </th>
-                  <th scope="col" className="px-3 py-3">
-                    Time
-                  </th>
-                  <th scope="col" className="px-3 py-3">
-                    Course Code
-                  </th>
-                  <th scope="col" className="px-3 py-3">
-                    Subject / Exam Name
-                  </th>
-                  <th scope="col" className="px-3 py-3">
-                    Semester
-                  </th>
-                  <th scope="col" className="px-3 py-3">
-                    Venue / Room
-                  </th>
-                  <th scope="col" className="px-3 py-3">
-                    Status
-                  </th>
-                  <th scope="col" className="px-3 py-3">
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-border divide-y">
-                {rows.map((exam, index) => {
-                  const state = displayStatus(exam);
-                  const day = parseISO(exam.date);
-                  const rowTone =
-                    state === 'today'
-                      ? 'bg-warning-soft/40'
-                      : state === 'upcoming'
-                        ? 'bg-accent-soft/20'
-                        : state === 'completed'
-                          ? 'bg-success-soft/20 text-subtle'
-                          : 'text-muted';
-                  return (
-                    <tr key={exam.id} className={rowTone}>
-                      <td className="text-muted px-3 py-3 tabular-nums">{index + 1}</td>
-                      <td className="text-fg px-3 py-3 font-medium whitespace-nowrap">
-                        {format(day, 'd MMM yyyy')}
-                      </td>
-                      <td className="text-muted px-3 py-3 whitespace-nowrap">
-                        {format(day, 'EEEE')}
-                      </td>
-                      <td className="text-muted px-3 py-3 whitespace-nowrap tabular-nums">
-                        {exam.startTime}–{exam.endTime}
-                      </td>
-                      <td className="text-muted px-3 py-3">{exam.courseCode || '—'}</td>
-                      <td
-                        className={`px-3 py-3 font-semibold ${state === 'completed' ? 'line-through' : 'text-fg'}`}
-                      >
-                        {exam.subject}
-                      </td>
-                      <td className="text-muted px-3 py-3">{exam.semester || '—'}</td>
-                      <td className="text-muted px-3 py-3">{exam.room || '—'}</td>
-                      <td className="px-3 py-3">
-                        <Chip tone={statusTone[state]}>
-                          {state[0]!.toUpperCase() + state.slice(1)}
-                        </Chip>
-                      </td>
-                      <td className="px-3 py-3">
-                        <div className="flex items-center justify-end gap-1">
-                          <IconButton
-                            aria-label={
-                              exam.completed
-                                ? `Mark ${exam.subject} not completed`
-                                : `Mark ${exam.subject} completed`
-                            }
-                            title={exam.completed ? 'Mark not completed' : 'Mark completed'}
-                            onClick={() => exams.update(exam.id, { completed: !exam.completed })}
-                          >
-                            <Check className="h-4 w-4" aria-hidden="true" />
-                          </IconButton>
-                          <IconButton
-                            aria-label={`Edit ${exam.subject}`}
-                            onClick={() => openForm(exam)}
-                          >
-                            <Pencil className="h-4 w-4" aria-hidden="true" />
-                          </IconButton>
-                          <IconButton
-                            aria-label={`Delete ${exam.subject}`}
-                            tone="danger"
-                            onClick={() => setPendingDelete(exam)}
-                          >
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                          </IconButton>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+    <>
+      <SectionNav items={PLAN_NAV} active="/exams" />
+      <Hero
+        eyebrow="Exam schedule"
+        title="Know Your Countdown"
+        note={
+          <div className="note">
+            <span className="ic">
+              <Icon name="clock" />
+            </span>
+            <div>
+              <b>Next: Operating Systems</b>
+              <span>15 Dec · 10:00 · Hall 2</span>
+            </div>
           </div>
-          <p className="text-subtle px-4 py-3 text-xs">
-            Today’s, upcoming, past, and completed exams are retained in this schedule.
-          </p>
-        </Card>
-      )}
-      <Modal
-        open={formOpen}
-        onClose={() => setFormOpen(false)}
-        title={editingId ? 'Edit exam' : 'Add exam'}
-        footer={
-          <>
-            <button type="button" className="btn btn--ghost" onClick={() => setFormOpen(false)}>
-              <X className="h-4 w-4" aria-hidden="true" /> Cancel
-            </button>
-            <button type="button" className="btn btn--primary" onClick={submit}>
-              {editingId ? 'Save changes' : 'Add exam'}
-            </button>
-          </>
         }
-      >
-        <form
-          className="space-y-3.5"
-          onSubmit={(event) => {
-            event.preventDefault();
-            submit();
-          }}
-        >
-          {formError && (
-            <p role="alert" className="text-danger text-sm">
-              {formError}
+        actions={
+          <Add label="Exam" ariaLabel="Add exam" onClick={() => setAdding((open) => !open)} />
+        }
+      />
+
+      {adding && (
+        <div className="dw" style={{ marginBottom: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12 }}>
+            <label className="f" style={{ margin: 0 }}>
+              Subject
+              <input
+                aria-label="Subject"
+                value={draft.subject}
+                onChange={(event) => setDraft({ ...draft, subject: event.target.value })}
+              />
+            </label>
+            <label className="f" style={{ margin: 0 }}>
+              Course code
+              <input
+                aria-label="Course code"
+                value={draft.courseCode}
+                onChange={(event) => setDraft({ ...draft, courseCode: event.target.value })}
+              />
+            </label>
+            <label className="f" style={{ margin: 0 }}>
+              Semester
+              <input
+                aria-label="Semester"
+                value={draft.semester}
+                onChange={(event) => setDraft({ ...draft, semester: event.target.value })}
+              />
+            </label>
+            <label className="f" style={{ margin: 0 }}>
+              Exam date
+              <input
+                type="date"
+                aria-label="Exam date"
+                value={draft.date}
+                onChange={(event) => setDraft({ ...draft, date: event.target.value })}
+              />
+            </label>
+          </div>
+          {error && (
+            <p role="alert" style={{ marginTop: 8, color: '#e8588f' }}>
+              {error}
             </p>
           )}
-          <TextField
-            label="Subject"
-            required
-            value={form.subject}
-            onChange={(event) =>
-              setForm((current) => ({ ...current, subject: event.target.value }))
-            }
-          />
-          <div className="grid gap-3.5 sm:grid-cols-2">
-            <TextField
-              label="Course code"
-              value={form.courseCode ?? ''}
-              onChange={(event) =>
-                setForm((current) => ({ ...current, courseCode: event.target.value }))
-              }
-            />
-            <TextField
-              label="Semester"
-              value={form.semester ?? ''}
-              onChange={(event) =>
-                setForm((current) => ({ ...current, semester: event.target.value }))
-              }
-            />
-            <TextField
-              label="Exam date"
-              type="date"
-              required
-              value={form.date}
-              onChange={(event) => setForm((current) => ({ ...current, date: event.target.value }))}
-            />
-            <TextField
-              label="Room"
-              value={form.room}
-              onChange={(event) => setForm((current) => ({ ...current, room: event.target.value }))}
-            />
-            <TextField
-              label="Starts"
-              type="time"
-              required
-              value={form.startTime}
-              onChange={(event) =>
-                setForm((current) => ({ ...current, startTime: event.target.value }))
-              }
-            />
-            <TextField
-              label="Ends"
-              type="time"
-              required
-              value={form.endTime}
-              onChange={(event) =>
-                setForm((current) => ({ ...current, endTime: event.target.value }))
-              }
-            />
-            <TextField
-              label="Valid from"
-              type="date"
-              required
-              value={form.validFrom}
-              onChange={(event) =>
-                setForm((current) => ({ ...current, validFrom: event.target.value }))
-              }
-            />
-            <TextField
-              label="Valid until"
-              type="date"
-              required
-              value={form.validUntil}
-              onChange={(event) =>
-                setForm((current) => ({ ...current, validUntil: event.target.value }))
-              }
-            />
+          <p style={{ marginTop: 12 }}>
+            <Pill onClick={addExam}>Add exam</Pill>
+          </p>
+        </div>
+      )}
+
+      <div className="g3" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
+        <section className="gl m1">
+          <div className="ct">Next Exam In</div>
+          <span className="pb">
+            <Icon name="pause" />
+          </span>
+          <div className="val">8 days</div>
+        </section>
+        <section className="gl m2">
+          <div className="ct">Syllabus Revised</div>
+          <div className="val">40%</div>
+          <span className="nt">OS · 2 of 5 modules</span>
+        </section>
+        <section className="gl m4">
+          <div className="ct">Study days before OS</div>
+          <div style={{ marginTop: 14, fontSize: 14, color: '#c9c8cc' }}>
+            Weekdays free · 6<br />
+            Class days · 2
           </div>
-          <TextArea
-            label="Note"
-            value={form.note}
-            onChange={(event) => setForm((current) => ({ ...current, note: event.target.value }))}
-          />
-        </form>
-      </Modal>
-      <ConfirmDialog
-        open={pendingDelete != null}
-        title="Delete this exam?"
-        description="Expired exams are never deleted automatically."
-        onCancel={() => setPendingDelete(null)}
-        onConfirm={() => {
-          const removed = pendingDelete ? exams.remove(pendingDelete.id) : null;
-          setPendingDelete(null);
-          if (removed) {
-            toast({
-              message: `Deleted “${removed.item.subject}”`,
-              tone: 'danger',
-              undoLabel: 'Undo',
-              onUndo: () => exams.restore(removed.item, removed.index),
-            });
-          }
-        }}
-      />
-    </div>
+          <div className="val">6 days</div>
+        </section>
+      </div>
+
+      <div className="cols a21">
+        <Panel>
+          <div className="th" style={{ marginBottom: 8 }}>
+            <b>All exams</b>
+            <button
+              type="button"
+              className="pill d s sr-only"
+              aria-label="Sort by Date"
+              onClick={() => setDescending((value) => !value)}
+              style={{ marginLeft: 'auto' }}
+            >
+              Date
+            </button>
+          </div>
+          {realExams.length > 0
+            ? realExams.map((exam) => (
+                <div className="rw" key={exam.id}>
+                  <Icon name={exam.completed ? 'check' : 'file'} />
+                  <span className="g1">
+                    {exam.subject}
+                    <small>
+                      {format(parseISO(exam.date), 'EEE d MMM')}
+                      {exam.courseCode ? ` · ${exam.courseCode}` : ''}
+                      {exam.room ? ` · ${exam.room}` : ''}
+                    </small>
+                  </span>
+                  {exam.semester && <Chip tone="lo">{exam.semester}</Chip>}
+                  <Chip tone={exam.completed ? 'im' : 'am'}>
+                    {exam.completed ? 'Completed' : 'Scheduled'}
+                  </Chip>
+                  <button
+                    type="button"
+                    className="ib sr-only"
+                    aria-label={`Mark ${exam.subject} completed`}
+                    onClick={() => exams.update(exam.id, { completed: true })}
+                  >
+                    <Icon name="check" />
+                  </button>
+                  <button
+                    type="button"
+                    className="pill d s sr-only"
+                    aria-label={`Edit ${exam.subject}`}
+                    onClick={() => {
+                      setEditing(exam);
+                      setEditDraft({
+                        subject: exam.subject,
+                        courseCode: exam.courseCode ?? '',
+                        semester: exam.semester ?? '',
+                        date: exam.date,
+                      });
+                    }}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    className="ib sr-only"
+                    aria-label={`Delete ${exam.subject}`}
+                    onClick={() => setDeleting(exam)}
+                  >
+                    <Icon name="close" />
+                  </button>
+                </div>
+              ))
+            : SAMPLE_EXAMS.map((exam) => (
+                <div
+                  className="rw"
+                  key={exam.title}
+                  style={exam.outline ? { outline: '1px solid #ffb02e' } : undefined}
+                >
+                  <Icon name={exam.icon} />
+                  <span className="g1">
+                    {exam.title}
+                    <small>{exam.meta}</small>
+                    {exam.percent > 0 && <Progress percent={exam.percent} />}
+                  </span>
+                  {exam.chips.map((chip) => (
+                    <Chip key={chip.label} tone={chip.tone}>
+                      {chip.label}
+                    </Chip>
+                  ))}
+                </div>
+              ))}
+        </Panel>
+
+        <Panel>
+          <h3>OS syllabus</h3>
+          <span className="eb">Readiness comes from these ticks</span>
+          {SYLLABUS.map((item, index) => (
+            <label className="rw c" key={item}>
+              <input
+                type="checkbox"
+                checked={ticks[index] ?? false}
+                onChange={(event) =>
+                  setTicks((state) => ({ ...state, [index]: event.target.checked }))
+                }
+              />
+              <span className="g1">{item}</span>
+            </label>
+          ))}
+        </Panel>
+      </div>
+
+      {editing && (
+        <aside className="dw" role="dialog" aria-label="Edit exam" style={{ marginTop: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12 }}>
+            <label className="f" style={{ margin: 0 }}>
+              Subject
+              <input
+                aria-label="Subject"
+                value={editDraft.subject}
+                onChange={(event) => setEditDraft({ ...editDraft, subject: event.target.value })}
+              />
+            </label>
+            <label className="f" style={{ margin: 0 }}>
+              Course code
+              <input
+                aria-label="Course code"
+                value={editDraft.courseCode}
+                onChange={(event) => setEditDraft({ ...editDraft, courseCode: event.target.value })}
+              />
+            </label>
+            <label className="f" style={{ margin: 0 }}>
+              Semester
+              <input
+                aria-label="Semester"
+                value={editDraft.semester}
+                onChange={(event) => setEditDraft({ ...editDraft, semester: event.target.value })}
+              />
+            </label>
+            <label className="f" style={{ margin: 0 }}>
+              Exam date
+              <input
+                type="date"
+                aria-label="Exam date"
+                value={editDraft.date}
+                onChange={(event) => setEditDraft({ ...editDraft, date: event.target.value })}
+              />
+            </label>
+          </div>
+          <p style={{ marginTop: 12 }}>
+            <Pill onClick={saveEdit}>Save changes</Pill>{' '}
+            <Pill dark onClick={() => setEditing(null)}>
+              Cancel
+            </Pill>
+          </p>
+        </aside>
+      )}
+
+      {deleting && (
+        <aside
+          className="dw"
+          role="dialog"
+          aria-label="Delete this exam?"
+          style={{ marginTop: 16 }}
+        >
+          <p>Delete {deleting.subject}?</p>
+          <p style={{ marginTop: 12 }}>
+            <Pill onClick={removeExam}>Delete</Pill>{' '}
+            <Pill dark onClick={() => setDeleting(null)}>
+              Cancel
+            </Pill>
+          </p>
+        </aside>
+      )}
+    </>
   );
 }
