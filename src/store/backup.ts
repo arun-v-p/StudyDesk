@@ -31,8 +31,16 @@ export type RestoreSnapshot = {
   blobs?: BlobEntry[];
   profileId?: StorageProfileId;
 };
+export type ImportMode = 'merge' | 'replace';
 export type ImportResult =
-  | { ok: true; keys: number; attachments: number; legacy: boolean; snapshot: RestoreSnapshot }
+  | {
+      ok: true;
+      keys: number;
+      attachments: number;
+      legacy: boolean;
+      mode: ImportMode;
+      snapshot: RestoreSnapshot;
+    }
   | { ok: false; error: string };
 
 // These are all localStorage records. Material bytes are added separately to complete ZIP archives.
@@ -116,11 +124,135 @@ async function snapshotBlobs(profileId: StorageProfileId): Promise<BlobEntry[]> 
   return results.filter((entry): entry is BlobEntry => entry.blob instanceof Blob);
 }
 
+type MaterialsData = {
+  subjects: unknown[];
+  folders: unknown[];
+  files: Array<Record<string, unknown>>;
+};
+
+function materialsData(value: unknown): MaterialsData {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    return { subjects: [], folders: [], files: [] };
+  const data = value as Partial<MaterialsData>;
+  const files = Array.isArray(data.files)
+    ? data.files.filter(
+        (file): file is Record<string, unknown> =>
+          !!file && typeof file === 'object' && !Array.isArray(file),
+      )
+    : [];
+  return {
+    subjects: Array.isArray(data.subjects) ? data.subjects : [],
+    folders: Array.isArray(data.folders) ? data.folders : [],
+    files,
+  };
+}
+
+/** Stable identity for "same record" without relying on object key order. */
+function fingerprint(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(fingerprint).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.entries(value as Record<string, unknown>)
+      .filter(([, item]) => item !== undefined)
+      .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+      .map(([key, item]) => `${JSON.stringify(key)}:${fingerprint(item)}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+function recordIdentity(value: unknown): string {
+  const id = recordId(value);
+  return id === null ? `fp:${fingerprint(value)}` : `id:${id}`;
+}
+
+/** Local records win; structurally identical records are added only once. */
+function mergeArchiveRecords(target: unknown, incoming: unknown): unknown[] {
+  const merged = Array.isArray(target) ? [...target] : [];
+  const seen = new Set(merged.map(recordIdentity));
+  for (const record of Array.isArray(incoming) ? incoming : []) {
+    const identity = recordIdentity(record);
+    if (seen.has(identity)) continue;
+    seen.add(identity);
+    merged.push(record);
+  }
+  return merged;
+}
+
+/**
+ * Build the merged state entirely in memory. Nothing is written here: the caller
+ * commits only after validation succeeds, and rolls back the full snapshot on failure.
+ * Attachment bytes are always given fresh blob IDs so an incoming file can never
+ * overwrite an existing attachment with a colliding blobId.
+ */
+async function prepareMerge(
+  data: Record<string, unknown>,
+  blobs: BlobEntry[],
+  profileId: StorageProfileId,
+): Promise<{ data: Record<string, unknown>; blobs: BlobEntry[]; attachments: number }> {
+  const profileStorage = storageForProfile(profileId);
+  const profileBlobs = materialBlobs.forProfile(profileId);
+  const archiveBlobs = new Map(blobs.map((entry) => [entry.id, entry.blob]));
+  const localBlobIds = new Set(
+    MATERIALS_KEY in data ? await profileBlobs.listIds() : ([] as string[]),
+  );
+  const mergedData: Record<string, unknown> = {};
+  const blobWrites: BlobEntry[] = [];
+
+  for (const [key, rawIncoming] of Object.entries(data)) {
+    const rawLocal = profileStorage.getItem(key);
+    const localValue = decodedValue(rawLocal);
+    const incomingValue = decodedValue(JSON.stringify(rawIncoming));
+    let merged: unknown;
+
+    if (key === MATERIALS_KEY) {
+      const local = materialsData(localValue);
+      const incoming = materialsData(incomingValue);
+      const claimed = new Set(local.files.map(recordIdentity));
+      const acceptedFiles = incoming.files.filter((file) => {
+        const identity = recordIdentity(file);
+        if (claimed.has(identity)) return false;
+        claimed.add(identity);
+        return true;
+      });
+      const remappedFiles: Record<string, unknown>[] = [];
+      for (const file of acceptedFiles) {
+        const blobId = file.blobId;
+        const archiveBlob = typeof blobId === 'string' ? archiveBlobs.get(blobId) : undefined;
+        if (archiveBlob) {
+          const nextBlobId = createId();
+          blobWrites.push({ id: nextBlobId, blob: archiveBlob });
+          remappedFiles.push({ ...file, blobId: nextBlobId });
+        } else if (typeof blobId === 'string' && localBlobIds.has(blobId)) {
+          remappedFiles.push(file);
+        }
+        // Without archive bytes or an existing local blob the file would point at
+        // missing data, so it is skipped (legacy JSON backups have no attachments).
+      }
+      merged = {
+        ...incoming,
+        ...local,
+        subjects: mergeArchiveRecords(local.subjects, incoming.subjects),
+        folders: mergeArchiveRecords(local.folders, incoming.folders),
+        files: mergeArchiveRecords(local.files, remappedFiles),
+      };
+    } else if (Array.isArray(incomingValue)) {
+      merged = mergeArchiveRecords(localValue, incomingValue);
+    } else {
+      // Settings, timer and other singleton values: local wins; never overwritten.
+      merged = localValue == null ? incomingValue : localValue;
+    }
+    // Keep the in-memory value parsed: commitRestore serializes it exactly once.
+    mergedData[key] = JSON.parse(encodedValue(rawLocal ?? JSON.stringify(rawIncoming), merged));
+  }
+  return { data: mergedData, blobs: blobWrites, attachments: blobWrites.length };
+}
+
 async function commitRestore(
   data: Record<string, unknown>,
   blobs: BlobEntry[],
   legacy: boolean,
   profileId: StorageProfileId,
+  mode: ImportMode,
   onProgress?: (progress: ArchiveProgress) => void,
 ): Promise<ImportResult> {
   const profileStorage = storageForProfile(profileId);
@@ -130,39 +262,66 @@ async function commitRestore(
   const snapshot: RestoreSnapshot = legacy
     ? { storage: snapshotStorage(profileId), profileId }
     : { storage: snapshotStorage(profileId), blobs: await snapshotBlobs(profileId), profileId };
+  const stagedBlobIds: string[] = [];
   try {
+    const prepared =
+      mode === 'merge'
+        ? await prepareMerge(data, blobs, profileId)
+        : { data, blobs, attachments: legacy ? 0 : blobs.length };
+    if (mode === 'merge') stagedBlobIds.push(...prepared.blobs.map((entry) => entry.id));
     onProgress?.({
       phase: 'writing',
       completed: 0,
-      total: blobs.length,
-      message: 'Replacing local data…',
+      total: prepared.blobs.length,
+      message: mode === 'merge' ? 'Merging local data…' : 'Replacing local data…',
     });
-    for (const key of Object.keys(snapshot.storage)) profileStorage.removeItem(key);
-    for (const [key, value] of Object.entries(data)) {
+    if (mode === 'replace') {
+      for (const key of Object.keys(snapshot.storage)) profileStorage.removeItem(key);
+    }
+    for (const [key, value] of Object.entries(prepared.data)) {
       if (!profileStorage.setItem(key, JSON.stringify(value))) {
         throw new Error(profileStorage.reason ?? `Could not persist "${key}".`);
       }
     }
-    if (!legacy) await profileBlobs.replaceAll(blobs);
+    if (mode === 'replace') {
+      if (!legacy) await profileBlobs.replaceAll(prepared.blobs);
+    } else {
+      for (const entry of prepared.blobs) await profileBlobs.put(entry.id, entry.blob);
+      for (const [key, value] of Object.entries(prepared.data))
+        announceLocalStorageChange({ key, value: JSON.stringify(value), profileId });
+    }
     onProgress?.({
       phase: 'complete',
-      completed: blobs.length,
-      total: blobs.length,
-      message: 'Restore complete.',
+      completed: prepared.blobs.length,
+      total: prepared.blobs.length,
+      message: mode === 'merge' ? 'Merge complete.' : 'Restore complete.',
     });
     return {
       ok: true,
-      keys: Object.keys(data).length,
-      attachments: blobs.length,
+      keys: Object.keys(prepared.data).length,
+      attachments: prepared.attachments,
       legacy,
+      mode,
       snapshot,
     };
   } catch (error) {
+    // Only blobs created by this import are removed; the snapshot then restores
+    // the complete original storage and attachment state.
+    if (mode === 'merge') {
+      for (const id of stagedBlobIds) {
+        try {
+          await profileBlobs.delete(id);
+        } catch {
+          // Best effort: the snapshot restore below is authoritative.
+        }
+      }
+    }
     await restoreSnapshotForProfile(snapshot, profileId).catch(() => undefined);
     return {
       ok: false,
-      error:
-        `Restore failed; your existing data was kept. ${error instanceof Error ? error.message : ''}`.trim(),
+      error: `${mode === 'merge' ? 'Merge' : 'Restore'} failed; your existing data was kept. ${
+        error instanceof Error ? error.message : ''
+      }`.trim(),
     };
   }
 }
@@ -170,12 +329,13 @@ async function commitRestore(
 export async function importBackup(
   file: File,
   onProgress?: (progress: ArchiveProgress) => void,
+  mode: ImportMode = 'replace',
 ): Promise<ImportResult> {
   const profileId = getActiveStorageProfile();
   if (file.name.toLowerCase().endsWith('.zip') || file.type === 'application/zip') {
     try {
       const parsed = await parseArchive(file, validateData, onProgress);
-      return commitRestore(parsed.data, parsed.blobs, false, profileId, onProgress);
+      return commitRestore(parsed.data, parsed.blobs, false, profileId, mode, onProgress);
     } catch (error) {
       return {
         ok: false,
@@ -194,7 +354,7 @@ export async function importBackup(
     const backup = parsed as Partial<Backup>;
     if (backup.app !== 'studydesk' || !backup.data || typeof backup.data !== 'object')
       return { ok: false, error: 'That file is not a StudyDesk backup.' };
-    return commitRestore(validateData(backup.data), [], true, profileId, onProgress);
+    return commitRestore(validateData(backup.data), [], true, profileId, mode, onProgress);
   } catch (error) {
     return {
       ok: false,
@@ -229,36 +389,11 @@ function recordId(value: unknown): string | null {
     : null;
 }
 
-function mergeRecords(target: unknown, guest: unknown): unknown[] {
-  const current = Array.isArray(target) ? target : [];
-  const incoming = Array.isArray(guest) ? guest : [];
-  const seen = new Set(current.map(recordId).filter((id): id is string => id !== null));
-  return [
-    ...current,
-    ...incoming.filter((record) => {
-      const id = recordId(record);
-      if (id === null) return true;
-      if (seen.has(id)) return false;
-      seen.add(id);
-      return true;
-    }),
-  ];
-}
-
-function mergeObject(target: unknown, guest: unknown): unknown {
-  if (target == null) return guest;
-  if (
-    typeof target !== 'object' ||
-    Array.isArray(target) ||
-    typeof guest !== 'object' ||
-    guest === null ||
-    Array.isArray(guest)
-  ) {
-    return target;
-  }
-  return { ...(guest as Record<string, unknown>), ...(target as Record<string, unknown>) };
-}
-
+/**
+ * Counts recoverable guest records, not the empty collections or default
+ * singletons that every boot writes into storage. Used to decide whether the
+ * Settings import action should be shown at all.
+ */
 export function guestProfileRecordCount(): number {
   const guest = storageForProfile(null);
   return BACKUP_KEYS.reduce((count, key) => {
@@ -278,50 +413,86 @@ export function guestProfileRecordCount(): number {
           (materialData.files?.length ?? 0)
         );
       }
-      return count + (value == null ? 0 : 1);
+      // Settings is always written on boot; a timer with no sessions is not
+      // user data either. Neither should trigger an import prompt on its own.
+      if (key === TIMER_STORAGE_KEY && value && typeof value === 'object') {
+        const timer = value as { completed?: unknown; focusSeconds?: unknown };
+        return count + (Number(timer.completed) > 0 || Number(timer.focusSeconds) > 0 ? 1 : 0);
+      }
+      return count;
     } catch {
       return count;
     }
   }, 0);
 }
 
-/** Explicitly merge guest data into the authenticated profile without replacing its records. */
-export async function importGuestProfileIntoActive(): Promise<{
-  records: number;
-  attachments: number;
-}> {
-  const profileId = getActiveStorageProfile();
+export type GuestImportProgress = {
+  phase: 'reading' | 'writing' | 'complete';
+  message: string;
+};
+
+function assertActiveProfile(expected: StorageProfileId): void {
+  if (getActiveStorageProfile() !== expected) {
+    throw new Error('The active StudyDesk account changed during the import; no data was changed.');
+  }
+}
+
+/**
+ * Explicitly merge the browser's guest workspace into a signed-in profile.
+ * The caller passes the profile from the authenticated session and it is
+ * re-checked after each await. Every handle is bound to that profile, so a
+ * sign-out or account switch cannot redirect a write to another account.
+ */
+export async function importGuestProfileIntoActive(
+  expectedProfileId: StorageProfileId = getActiveStorageProfile(),
+  onProgress?: (progress: GuestImportProgress) => void,
+): Promise<{ records: number; attachments: number }> {
+  const profileId = expectedProfileId;
   if (profileId === null) throw new Error('Sign in before importing guest data.');
+  assertActiveProfile(profileId);
   const guestStorage = storageForProfile(null);
   const profileStorage = storageForProfile(profileId);
-  const guestMaterials = decodedValue(guestStorage.getItem(MATERIALS_KEY)) as
-    | { subjects?: unknown[]; folders?: unknown[]; files?: Array<Record<string, unknown>> }
-    | undefined;
-  const profileMaterials = decodedValue(profileStorage.getItem(MATERIALS_KEY)) as
-    | { subjects?: unknown[]; folders?: unknown[]; files?: Array<Record<string, unknown>> }
-    | undefined;
-  const profileFileIds = new Set((profileMaterials?.files ?? []).map(recordId));
-  const guestFiles = (guestMaterials?.files ?? []).filter((file) => {
-    const id = recordId(file);
-    return id !== null && !profileFileIds.has(id);
+  const guestMaterials = materialsData(decodedValue(guestStorage.getItem(MATERIALS_KEY)));
+  const profileMaterials = materialsData(decodedValue(profileStorage.getItem(MATERIALS_KEY)));
+
+  onProgress?.({ phase: 'reading', message: 'Reading guest data…' });
+  const claimed = new Set(
+    [...profileMaterials.files, ...profileMaterials.subjects, ...profileMaterials.folders].map(
+      recordIdentity,
+    ),
+  );
+  const acceptedFiles = guestMaterials.files.filter((file) => {
+    const identity = recordIdentity(file);
+    if (claimed.has(identity)) return false;
+    claimed.add(identity);
+    return true;
   });
+
   const guestBlobs = materialBlobs.forProfile(null);
   const profileBlobs = materialBlobs.forProfile(profileId);
-  const blobWrites: Array<{ id: string; blob: Blob }> = [];
-  const remappedFiles: unknown[] = [];
-
-  for (const file of guestFiles) {
+  // Only touch IndexedDB when there is actually an attachment to copy.
+  const usedBlobIds = new Set(
+    acceptedFiles.length > 0 ? await profileBlobs.listIds() : ([] as string[]),
+  );
+  assertActiveProfile(profileId);
+  const blobWrites: BlobEntry[] = [];
+  const remappedFiles: Array<Record<string, unknown>> = [];
+  for (const file of acceptedFiles) {
     const blobId = file.blobId;
     if (typeof blobId !== 'string' || blobId.length === 0) {
       throw new Error('Guest material metadata contains an invalid attachment reference.');
     }
+    // Read-only on the guest database; bytes are copied into the account below.
     const blob = await guestBlobs.get(blobId);
+    assertActiveProfile(profileId);
     if (!blob) {
       throw new Error(
         `Guest attachment "${String(file.name ?? file.id)}" is missing; no data was imported.`,
       );
     }
-    const nextBlobId = createId();
+    let nextBlobId = createId();
+    while (usedBlobIds.has(nextBlobId)) nextBlobId = createId();
+    usedBlobIds.add(nextBlobId);
     blobWrites.push({ id: nextBlobId, blob });
     remappedFiles.push({ ...file, blobId: nextBlobId });
   }
@@ -337,26 +508,16 @@ export async function importGuestProfileIntoActive(): Promise<{
     let merged: unknown;
 
     if (key === MATERIALS_KEY) {
-      const guestData = (guestValue ?? {}) as {
-        subjects?: unknown[];
-        folders?: unknown[];
-        files?: unknown[];
-      };
-      const targetData = (targetValue ?? {}) as {
-        subjects?: unknown[];
-        folders?: unknown[];
-        files?: unknown[];
-      };
-      const mergedSubjects = mergeRecords(targetData.subjects, guestData.subjects);
-      const mergedFolders = mergeRecords(targetData.folders, guestData.folders);
-      const mergedFiles = mergeRecords(targetData.files, remappedFiles);
+      const guestData = materialsData(guestValue);
+      const targetData = materialsData(targetValue);
+      const mergedSubjects = mergeArchiveRecords(targetData.subjects, guestData.subjects);
+      const mergedFolders = mergeArchiveRecords(targetData.folders, guestData.folders);
+      const mergedFiles = mergeArchiveRecords(targetData.files, remappedFiles);
       importedRecords +=
         mergedSubjects.length -
-        (targetData.subjects?.length ?? 0) +
-        mergedFolders.length -
-        (targetData.folders?.length ?? 0) +
-        mergedFiles.length -
-        (targetData.files?.length ?? 0);
+        targetData.subjects.length +
+        (mergedFolders.length - targetData.folders.length) +
+        (mergedFiles.length - targetData.files.length);
       merged = {
         ...guestData,
         ...targetData,
@@ -365,14 +526,12 @@ export async function importGuestProfileIntoActive(): Promise<{
         files: mergedFiles,
       };
     } else if (Array.isArray(guestValue)) {
-      const mergedRecords = mergeRecords(targetValue, guestValue);
+      const mergedRecords = mergeArchiveRecords(targetValue, guestValue);
       importedRecords +=
         mergedRecords.length - (Array.isArray(targetValue) ? targetValue.length : 0);
       merged = mergedRecords;
-    } else if (key === KEYS.settings) {
-      merged = mergeObject(targetValue, guestValue);
-      importedRecords += targetValue == null ? 1 : 0;
     } else {
+      // Settings, timer and other singletons: the account value always wins.
       merged = targetValue == null ? guestValue : targetValue;
       importedRecords += targetValue == null ? 1 : 0;
     }
@@ -380,13 +539,17 @@ export async function importGuestProfileIntoActive(): Promise<{
   }
 
   const previous = new Map([...changes.keys()].map((key) => [key, profileStorage.getItem(key)]));
-  let copiedBlobIds: string[] = [];
+  const copiedBlobIds: string[] = [];
+  onProgress?.({ phase: 'writing', message: 'Merging guest data into this account…' });
   try {
+    assertActiveProfile(profileId);
     for (const entry of blobWrites) {
       await profileBlobs.put(entry.id, entry.blob);
+      assertActiveProfile(profileId);
       copiedBlobIds.push(entry.id);
     }
     for (const [key, value] of changes) {
+      assertActiveProfile(profileId);
       if (!profileStorage.setItem(key, value)) {
         throw new Error(profileStorage.reason ?? `Could not persist "${key}".`);
       }
@@ -395,16 +558,17 @@ export async function importGuestProfileIntoActive(): Promise<{
   } catch (error) {
     for (const [key, value] of previous) {
       if (value === null) profileStorage.removeItem(key);
-      else profileStorage.setItem(key, value);
+      else if (!profileStorage.setItem(key, value))
+        console.error(`[studydesk] could not roll back "${key}" during guest import`);
     }
-    await Promise.all(copiedBlobIds.map((id) => profileBlobs.delete(id)));
+    await Promise.allSettled(copiedBlobIds.map((id) => profileBlobs.delete(id)));
     throw new Error(
-      `Guest data import failed; the guest profile is unchanged. ${
+      `Guest data import failed; the guest profile is unchanged and this account was restored. ${
         error instanceof Error ? error.message : ''
       }`.trim(),
     );
   }
-
+  onProgress?.({ phase: 'complete', message: 'Guest data merged.' });
   return { records: importedRecords, attachments: copiedBlobIds.length };
 }
 

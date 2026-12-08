@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { useStore } from '../store/AppStore';
+import { useAccountProfile } from '../features/sync/AccountProfile';
 import {
   clearAllData,
   downloadBackup,
+  guestProfileRecordCount,
   importBackup,
+  importGuestProfileIntoActive,
   pickBackupFile,
   restoreSnapshot,
 } from '../store/backup';
@@ -41,7 +44,15 @@ export function SettingsPage() {
     useStore();
   const exams = useExamTimetable();
   const materials = useMaterials();
+  const { profileId } = useAccountProfile();
+  const guestRecords = profileId === null ? 0 : guestProfileRecordCount();
   const [importMode, setImportMode] = useState<'Merge' | 'Replace'>('Merge');
+  const [confirmGuestImport, setConfirmGuestImport] = useState(false);
+  const [guestImportBusy, setGuestImportBusy] = useState(false);
+  const [guestImportMessage, setGuestImportMessage] = useState<{
+    tone: 'status' | 'alert';
+    text: string;
+  } | null>(null);
   const [confirmRestore, setConfirmRestore] = useState(false);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -61,17 +72,19 @@ export function SettingsPage() {
   };
 
   const importSelected = () => {
+    // Capture the mode before the async file picker so a later UI change cannot alter it.
+    const mode = importMode === 'Merge' ? 'merge' : 'replace';
     setConfirmRestore(false);
     void pickBackupFile().then((file) => {
       if (!file) return;
-      void importBackup(file).then((result) => {
+      void importBackup(file, undefined, mode).then((result) => {
         if (!result.ok) {
           toast({ message: result.error, tone: 'danger', duration: 6000 });
           return;
         }
         let reloadTimeout: number | undefined;
         toast({
-          message: `Imported ${result.keys} collection(s) — reloading`,
+          message: `${result.mode === 'merge' ? 'Merged' : 'Imported'} ${result.keys} collection(s) — reloading`,
           tone: 'success',
           undoLabel: 'Undo import',
           duration: IMPORT_TOAST_DURATION,
@@ -83,6 +96,30 @@ export function SettingsPage() {
         reloadTimeout = window.setTimeout(() => window.location.reload(), IMPORT_TOAST_DURATION);
       });
     });
+  };
+
+  const importGuest = () => {
+    if (profileId === null) return;
+    const targetProfile = profileId;
+    setConfirmGuestImport(false);
+    setGuestImportBusy(true);
+    setGuestImportMessage({ tone: 'status', text: 'Reading guest data…' });
+    void importGuestProfileIntoActive(targetProfile, (progress) => {
+      setGuestImportMessage({ tone: 'status', text: progress.message });
+    })
+      .then((result) => {
+        setGuestImportMessage({
+          tone: 'status',
+          text: `Imported ${result.records} guest record(s) and ${result.attachments} attachment(s). Guest data was left in place.`,
+        });
+        toast({ message: `Guest data merged (${result.records} record(s))`, tone: 'success' });
+      })
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : 'Could not import guest data.';
+        setGuestImportMessage({ tone: 'alert', text: message });
+        toast({ message, tone: 'danger', duration: 6000 });
+      })
+      .finally(() => setGuestImportBusy(false));
   };
 
   const setTheme = (theme: Settings['theme']) => updateSettings({ theme });
@@ -175,13 +212,22 @@ export function SettingsPage() {
             </p>
             {confirmRestore && (
               <aside className="dw" style={{ marginTop: 12 }}>
-                <p style={{ color: '#f2f1ee' }}>Replace all StudyDesk data?</p>
+                <p style={{ color: '#f2f1ee' }}>
+                  {importMode === 'Merge'
+                    ? 'Merge backup into this profile?'
+                    : 'Replace all StudyDesk data?'}
+                </p>
                 <p style={{ marginTop: 8 }}>
-                  Restoring replaces the current profile’s records and attachments. Export a backup
-                  first if you may need the current data.
+                  {importMode === 'Merge'
+                    ? 'Merge is non-destructive: it adds records that are not already present and keeps your existing notes, tasks, settings and attachments. Records with the same ID are kept unchanged.'
+                    : 'Restoring replaces the current profile’s records and attachments. Export a backup first if you may need the current data.'}
                 </p>
                 <p style={{ marginTop: 12 }}>
-                  <Pill onClick={importSelected}>Choose backup and replace data</Pill>{' '}
+                  <Pill onClick={importSelected}>
+                    {importMode === 'Merge'
+                      ? 'Choose backup and merge data'
+                      : 'Choose backup and replace data'}
+                  </Pill>{' '}
                   <Pill dark onClick={() => setConfirmRestore(false)}>
                     Cancel
                   </Pill>
@@ -196,6 +242,11 @@ export function SettingsPage() {
                 onChange={setImportMode}
                 label="Import mode"
               />
+              <span className="eb">
+                {importMode === 'Merge'
+                  ? 'Merge keeps existing data'
+                  : 'Replace overwrites existing data'}
+              </span>
               <span className="sp" />
               <span className="eb">Remind me</span>
               <div style={{ width: 150 }}>
@@ -315,6 +366,57 @@ export function SettingsPage() {
               <p>
                 <Chip tone="lo">Cloud sync optional · off</Chip>
               </p>
+              {guestRecords > 0 && (
+                <div style={{ marginTop: 12 }}>
+                  <p className="eb">Previous guest workspace on this browser</p>
+                  <p style={{ marginTop: 4 }}>
+                    {guestRecords} recoverable guest record(s) remain from before you signed in.
+                    Importing merges new records into this account: existing account records and
+                    settings are kept, and the guest workspace is not deleted.
+                  </p>
+                  <p style={{ marginTop: 8 }}>
+                    <Pill onClick={() => setConfirmGuestImport(true)} disabled={guestImportBusy}>
+                      Import guest data
+                    </Pill>
+                  </p>
+                  {confirmGuestImport && (
+                    <aside className="dw" style={{ marginTop: 8 }}>
+                      <p style={{ color: '#f2f1ee' }}>Merge guest data into this account?</p>
+                      <p style={{ marginTop: 8 }}>
+                        Existing account records win when IDs match. Guest attachments are copied
+                        into this account's attachment store; the original guest data stays
+                        recoverable.
+                      </p>
+                      <p style={{ marginTop: 12 }}>
+                        <Pill onClick={importGuest} disabled={guestImportBusy}>
+                          Merge guest data
+                        </Pill>{' '}
+                        <Pill
+                          dark
+                          onClick={() => setConfirmGuestImport(false)}
+                          disabled={guestImportBusy}
+                        >
+                          Cancel
+                        </Pill>
+                      </p>
+                    </aside>
+                  )}
+                  {guestImportBusy && (
+                    <p role="status" className="eb" style={{ marginTop: 8 }}>
+                      Importing guest data…
+                    </p>
+                  )}
+                  {guestImportMessage && (
+                    <p
+                      role={guestImportMessage.tone === 'alert' ? 'alert' : 'status'}
+                      className="eb"
+                      style={{ marginTop: 8 }}
+                    >
+                      {guestImportMessage.text}
+                    </p>
+                  )}
+                </div>
+              )}
               <p style={{ marginTop: 12 }}>
                 <Link className="pill d s" to="/login">
                   Continue with Google
