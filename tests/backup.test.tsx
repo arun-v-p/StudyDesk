@@ -296,6 +296,8 @@ describe('backup data integrity', () => {
       </MemoryRouter>,
     );
     await user.click(await screen.findByRole('button', { name: /Import backup/i }));
+    // This undo test exercises the destructive path explicitly.
+    await user.click(screen.getByRole('button', { name: 'Replace' }));
     await user.click(screen.getByRole('button', { name: /Choose backup and replace data/i }));
     if (!fileInput) throw new Error('Backup file picker was not opened.');
     const file = backupFile({ [MATERIALS_KEY]: newMetadata });
